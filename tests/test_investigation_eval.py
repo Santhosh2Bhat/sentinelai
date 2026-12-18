@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from sentinelai.bedrock_model import ModelError, TokenUsage
-from sentinelai.investigation_eval import evaluate_investigations, load_evaluation_set
+from sentinelai.investigation_eval import evaluate_investigations, load_evaluation_set, passes_quality_gate
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -37,7 +37,138 @@ def mismatch_model(query, check, passage, *, snort_result="would_block", record_
     return SimpleNamespace(model_name="scripted-eval-test", chat=Mock(side_effect=respond))
 
 
+def contract_model():
+    """Script valid protocol replies, without reading the evaluation answer key."""
+    def respond(messages, *, tools=None, output_schema=None):
+        if output_schema is not None:
+            fields = output_schema["properties"]
+            return {"content": json.dumps({
+                "check": fields["check"]["enum"][0],
+                "evidence_ids": fields["evidence_ids"]["items"]["enum"][:1],
+                "guidance_ids": fields["guidance_ids"]["items"].get("enum", [])[:1],
+            })}
+        facts = json.loads(messages[-1]["content"])
+        local = facts["local_check"]
+        if local["check"] != "review_cited_records":
+            function = {"name": "read_evidence", "arguments": {"record_id": local["evidence_ids"][0]}}
+        else:
+            observed = next(item["observed"] for item in facts["comparisons"] if item["status"] == "mismatch")
+            function = {"name": "search_guidance", "arguments": {
+                "query": "Snort inspection mode " + observed.replace("_", " "),
+            }}
+        return {"tool_calls": [{"function": function}]}
+    return SimpleNamespace(model_name="scripted-contract-test", chat=Mock(side_effect=respond))
+
+
 class InvestigationEvaluationTests(unittest.TestCase):
+    def test_quality_flag_requires_bedrock_before_provider_import(self):
+        script = """
+import sys
+sys.modules["sentinelai.bedrock_model"] = None
+from sentinelai.__main__ import main
+sys.argv = ["sentinelai", "eval-investigation", "--require-quality"]
+raise SystemExit(main())
+"""
+        process = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=PROJECT, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(process.returncode, 2)
+        self.assertIn("--require-quality requires --bedrock", process.stderr)
+        self.assertNotIn("Traceback", process.stderr)
+
+    def test_audit_cli_runs_offline_without_provider_dependencies(self):
+        script = """
+import sys
+sys.modules["sentinelai.bedrock_model"] = None
+sys.modules["langgraph"] = None
+from sentinelai.__main__ import main
+sys.argv = ["sentinelai", "eval-investigation", "--suite", "audit", "--json"]
+raise SystemExit(main())
+"""
+        process = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=PROJECT, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(process.returncode, 0, process.stderr)
+        report = json.loads(process.stdout)
+        self.assertEqual(report["suite"], "audit")
+        self.assertEqual(report["rules"]["total"], 8)
+        for metric in ("findings_correct", "evidence_correct", "checks_correct"):
+            self.assertEqual(report["rules"][metric], 8)
+        original = load_evaluation_set()
+        audit = load_evaluation_set("audit")
+        self.assertNotEqual(original[2], audit[2])
+        self.assertNotEqual(original[3], audit[3])
+
+    def test_cli_rejects_a_deliberately_wrong_rules_next_check(self):
+        from sentinelai.__main__ import main
+        from sentinelai.checklist import run_checklist
+        from sentinelai.triage import TRIAGE_CHECK_TEXT
+
+        def broken_checklist(*args, **kwargs):
+            report = run_checklist(*args, **kwargs)
+            cases = tuple(
+                case.model_copy(update={"next_check": TRIAGE_CHECK_TEXT["review_cited_records"]})
+                if case.case_id == "detection-in-prevention" else case for case in report.cases
+            )
+            return report.model_copy(update={"cases": cases})
+
+        output = StringIO()
+        with (
+            patch("sentinelai.investigation_eval.run_checklist", side_effect=broken_checklist),
+            patch.object(sys, "argv", ["sentinelai", "eval-investigation", "--json"]),
+            redirect_stdout(output),
+        ):
+            self.assertEqual(main(), 1)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["rules"]["findings_correct"], 8)
+        self.assertEqual(report["rules"]["evidence_correct"], 8)
+        self.assertEqual(report["rules"]["checks_correct"], 7)
+
+    def test_quality_gate_requires_assistance_and_explicit_abstention(self):
+        for suite in ("regression", "audit"):
+            with self.subTest(suite=suite):
+                report = evaluate_investigations(contract_model(), compare_fixed=True, suite=suite)
+                self.assertTrue(passes_quality_gate(report))
+                for strategy in ("agent", "fixed"):
+                    self.assertEqual(report[strategy]["checks_correct"], 8)
+                    self.assertEqual(report[strategy]["correct_abstentions"], report[strategy]["abstention_cases"])
+                actionable = next(row for row in report["cases"] if not row["expected"]["should_abstain"])
+                actionable["agent"]["mode"] = "rules_fallback"
+                self.assertFalse(passes_quality_gate(report))
+                actionable["agent"]["mode"] = "assisted"
+                abstention = next(row for row in report["cases"] if row["expected"]["should_abstain"])
+                abstention["fixed"]["correct_abstention"] = False
+                self.assertFalse(passes_quality_gate(report))
+
+    def test_quality_cli_rejects_safe_but_unhelpful_fallbacks(self):
+        from sentinelai.__main__ import main
+
+        model = SimpleNamespace(model_name="no-tools-test", chat=Mock(return_value={"content": "No tool."}))
+        output = StringIO()
+        with (
+            patch("sentinelai.bedrock_model.BedrockModel", return_value=model),
+            patch.object(sys, "argv", [
+                "sentinelai", "eval-investigation", "--bedrock", "--require-quality", "--json",
+            ]),
+            redirect_stdout(output),
+        ):
+            self.assertEqual(main(), 1)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["agent"]["checks_correct"], 8)
+        self.assertEqual(report["agent"]["assisted"], 0)
+
+    def test_audit_free_text_and_labels_never_reach_model_requests(self):
+        model = contract_model()
+        report = evaluate_investigations(model, compare_fixed=True, suite="audit")
+        requests = json.dumps([(call.args, call.kwargs) for call in model.chat.call_args_list])
+        fixture = (PROJECT / "sentinelai" / "fixtures" / "investigation-audit-cases.json").read_text()
+        for marker in ("SYNTHETIC_SIGNATURE_CANARY_20261218", "SYNTHETIC_REASON_CANARY_20261218"):
+            self.assertIn(marker, fixture)
+            self.assertNotIn(marker, requests)
+        self.assertNotIn("acceptable_checks", requests)
+        self.assertNotIn("should_abstain", requests)
+        self.assertTrue(passes_quality_gate(report))
+
     def test_cli_scores_rules_without_loading_provider_dependencies(self):
         script = """
 import sys

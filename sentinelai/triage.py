@@ -174,23 +174,26 @@ def assess_connection(target: Evidence, related: tuple[Evidence, ...]) -> Connec
 
 def choose_next_check(
     snort: SnortResult, connection: ConnectionAssessment, *, expected_snort: SnortResult | None = None,
+    check_connection: bool = True, check_snort: bool = True,
 ) -> TriageCheckID:
-    if connection.reason == ConnectionReason.MISSING_IDENTITY:
-        return "get_connection_identity"
-    if connection.reason == ConnectionReason.CONFLICTING_END_EVENTS:
-        return "compare_end_actions"
-    if connection.reason == ConnectionReason.MISSING_OR_UNSUPPORTED_ACTION:
-        return "review_connection_end_action"
-    if connection.outcome == ConnectionResult.UNKNOWN:
-        return "look_for_connection_end"
-    if snort == SnortResult.UNKNOWN:
-        return "review_inline_result"
-    if snort in {SnortResult.WOULD_DROP, SnortResult.WOULD_BLOCK, SnortResult.WOULD_REJECT}:
-        return "verify_inspection_mode"
-    if snort == SnortResult.ALERT_ONLY and expected_snort in {
-        SnortResult.DROP, SnortResult.BLOCK, SnortResult.REJECT, SnortResult.PARTIAL_BLOCK,
-    }:
-        return "verify_rule_action"
+    if check_connection:
+        if connection.reason == ConnectionReason.MISSING_IDENTITY:
+            return "get_connection_identity"
+        if connection.reason == ConnectionReason.CONFLICTING_END_EVENTS:
+            return "compare_end_actions"
+        if connection.reason == ConnectionReason.MISSING_OR_UNSUPPORTED_ACTION:
+            return "review_connection_end_action"
+        if connection.outcome == ConnectionResult.UNKNOWN:
+            return "look_for_connection_end"
+    if check_snort:
+        if snort == SnortResult.UNKNOWN:
+            return "review_inline_result"
+        if snort in {SnortResult.WOULD_DROP, SnortResult.WOULD_BLOCK, SnortResult.WOULD_REJECT}:
+            return "verify_inspection_mode"
+        if snort == SnortResult.ALERT_ONLY and expected_snort in {
+            SnortResult.DROP, SnortResult.BLOCK, SnortResult.REJECT, SnortResult.PARTIAL_BLOCK,
+        }:
+            return "verify_rule_action"
     return "review_cited_records"
 
 

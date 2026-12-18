@@ -55,14 +55,18 @@ Cisco documents the [Inline Result labels and their version boundary](https://ww
 | Question | What a strong answer should cover |
 |---|---|
 | Where does the LLM enter the workflow? | Python determines the findings and citations first. The optional Bedrock workflow can select one lookup or use a lookup chosen by Python, then draft the next check from approved choices. |
-| Why would an agent help? | A case with missing end evidence needs a different next check from one with conflicting end actions. Measure whether adaptive selection helps a reviewer. |
+| Why would an agent help? | It may select useful release guidance or prepare an analyst handoff. Missing end evidence, unsupported actions, and policy mismatches need different checks. The rules already select those checks; only measured improvement in reviewer time or edits would justify model cost. That human impact has not been measured. |
 | Why keep the findings in Python? | The typed evidence and deterministic rules decide what the records support. A language model may improve the handoff while the application keeps facts anchored to validated records. |
 | What tools does the agent have? | It can read one cited record or search public Cisco guidance for the selected FMC release. Python validates arguments, scope, and citations. The model-selected path uses up to two calls. The fixed-lookup path uses up to one. |
 | Where does retrieval help? | Connection lookup uses exact fields. Release-filtered keyword retrieval finds relevant Cisco passages for a next check. An optional offline hybrid evaluation measures what embeddings add on the same labeled queries. |
 | Why add MCP? | A separate local client can discover and call the same case-scoped evidence lookup over stdio. It can read a cited record and verify that an out-of-case ID is rejected. |
-| Why use a graph? | The graph exposes decisions, reads, stopping, and fallback. A local SQLite checkpoint can pause after a successful lookup and resume directly at the draft step. Compare the model-selected path with the one-call fixed lookup. |
+| Why use a graph? | The graph exposes decisions, reads, stopping, and fallback. A local SQLite checkpoint can pause after a successful lookup and resume directly at the draft step. Fingerprint version 2 invalidates checkpoints from the earlier handoff workflow. Compare the model-selected path with the one-call fixed lookup. |
 | How can a log field mislead a model? | A string in an input record can look like an instruction. Treat log text as data, give the model scoped lookups, and enforce permissions and source checks in code. |
 | What if the model times out or emits invalid output? | Use the deterministic report for the same input and capture the failure in the trace. The analyst still receives the validated findings. |
+| Why choose Opus 5.5? | It is the strongest appropriate model verified for the demo account’s approved global profile; a Fable probe was denied. That access result is distinct from recommendation quality. Use a cheaper model only through explicit selection, then compare the same cases, calls, latency, and usage. |
+| Why keep AI limited? | The earlier Opus workflow scored 4/8 next checks in both paths because code restricted valid choices. A larger model did not repair that contract. Fix the workflow, rerun frozen labels, and retain rules as the default until human usefulness is established. |
+| Why no effectful autonomy? | The user is investigating evidence, not asking to change firewall policy. Tools read one cited record or public guidance; Python owns findings, validates recommendations, and defers ambiguous requested evidence to an analyst without model calls. The graph has no deployment or policy-write tool. |
+| Can a model request policy verification without RAG? | No. Without retrieved guidance it may select only the rules-derived local check supported by the cited records. Policy and inspection-mode suggestions require a passage for the selected release and pass local citation validation. Reading a record instead is rejected before drafting, even when restored from a checkpoint. |
 | What if the rules version wins? | Ship the rules default and show the measured differences in quality, time, and cost. |
 
 ## 5. Know how you will measure it
@@ -70,16 +74,17 @@ Cisco documents the [Inline Result labels and their version boundary](https://ww
 | Question | What a strong answer should cover |
 |---|---|
 | What is an eval in this project? | An input, a known expected result, and a scorer. Compare the report against expectations for both intrusion and connection evidence. |
-| How did you create the answer key? | Build synthetic cases from Cisco's documented semantics and edge cases with explicit expectations. Keep expected outcomes separate from the investigator's inputs. Have an independent reviewer check later cases. |
+| How did you create the answer key? | Build synthetic cases from Cisco's documented semantics and edge cases with explicit expectations. Keep expected outcomes separate from the investigator's inputs. The new audit labels were separately agent-authored and frozen before their first run; they found a bug and now serve as regression coverage. External human review and representative validation remain pending. |
 | What does 16/16 establish? | The baseline agrees with the expectations for the 16 bundled synthetic inputs. Generalization to other environments needs separately labeled representative inputs. |
-| What did the other evaluations measure? | The rules path scored 8/8 findings, 8/8 evidence, and 8/8 next checks on a separate synthetic investigation set. The keyword retriever passed all 12 labeled queries, including 4 correct abstentions. Report each denominator and explain what the scorer checked. |
+| What did the other evaluations measure? | Rules score 8/8 findings, evidence, and next checks on each of two synthetic investigation suites. The audit first scored 7/8 next checks, then 8/8 after a request-scope fix with unchanged labels. The keyword retriever passed all 12 labeled queries, including 4 correct abstentions. Report each denominator and explain what the scorer checked. |
+| What did the final live comparison establish? | Both strict suites passed: each Claude path matched 8/8 findings, evidence, and next checks per suite, with 4/4 and 6/6 correct assisted checks and 4/4 and 2/2 correct deferrals. All 30 calls reported usage; unsupported assisted citations were zero. Selected lookup doubled calls and roughly doubled median latency without improving these known synthetic scores. |
 | How do you reduce leakage? | Keep the gold labels in the scorer. Freeze new cases before tuning. Keep related variants together when splitting development and holdout cases. |
 | Does a valid evidence ID prove the claim is correct? | Resolve the ID and check whether the record supports the exact claim. The end action needs a matching end record. |
 | How do you measure unsupported claims? | Count factual statements without matching evidence, including claims that overstate scope or certainty. Show an example and its reviewer note. |
 | What matters besides overall accuracy? | Count false claims about enforcement and correct abstentions separately. A false block can mislead an analyst even when overall accuracy looks high. |
 | How would you compare rules and AI fairly? | Use the same case inputs, underlying facts, and scoring rubric. Compare fixed evidence collection or templated handoffs to the model version. Report read count, latency, and human edits. |
 | How do you measure user impact? | Give a consenting reviewer comparable cases with and without the tool, compare time to an acceptable handoff, capture corrections, and ask whether they would use the tool again. State the sample size. |
-| How would you catch a regression? | Save the failing scenario and expected evidence, rerun the fixed corpus on changes, and gate a release when a required result or evidence check changes unexpectedly. |
+| How do you catch a regression? | CI gates findings, evidence, and next checks for both suites. A temporary-copy mutation deliberately reduces next checks to 7/8 while findings/evidence stay 8/8; evaluation must exit 1, then exit 0 at 8/8 after restoration. The optional live `--require-quality` gate also rejects actionable fallbacks and incorrect deferrals. |
 
 ## 6. Discuss deployment and scale
 
@@ -99,14 +104,23 @@ Cisco documents the [Inline Result labels and their version boundary](https://ww
 |---|---|
 | Why should this project count as senior work? | Connect your firewall experience to a concrete workflow. Show the contract for evidence, a difficult failure, the measurement, and your decision. |
 | What would you build differently? | Pick an actual limitation you observed. Explain the next experiment, what it costs, and how you would decide. |
-| What did a user teach you? | Describe the case, the correction or friction you saw, and the change you made. If you have no user evidence yet, say what still needs to be measured. |
+| What did a user teach you? | No external analyst observations have been recorded, and the owner self-test is unanswered. The audit-discovered request-scope bug came from synthetic evaluation, not user feedback. Use the pilot protocol in the phase plan to collect actual corrections, timing, and repeat use. |
 | What's your strongest live demo? | Start with the three-branch rollout sample, open the mismatch evidence, and download a reviewed handoff. Show that native syslog reaches the same rules engine, then give the measured results. |
+
+### Two resume bullets to adapt
+
+- Built a Cisco FTD evidence-verification workflow with typed Python contracts, FastAPI, Docker, and downloadable review handoffs; passed 16/16 synthetic triage cases and both eight-case investigation suites, and repaired an audit-discovered recommendation failure from 7/8 to 8/8 with unchanged labels.
+- Bounded Bedrock/LangGraph investigations to one read-only lookup and at most two model calls, added citation and abstention gates plus local MCP/checkpoint support, and verified a deliberate CI next-check regression. A 120-request synthetic API benchmark at eight concurrent requests measured 261.43 requests/second and 37.87 ms p95 on a local Mac, with zero failed responses and a successful valid request after oversized-input rejection.
+
+Use the word synthetic and the hardware context when discussing these measurements. Add analyst-impact claims only after an observed pilot.
 
 ### A 30 second answer to practice
 
 > When Snort flags traffic, a firewall analyst needs to know what was recorded for the triggering packet and for the connection. I built SentinelAI to read Cisco FTD exports, correlate records with the documented connection identity, and cite the sources for those separate findings. An analyst can revise the suggested next check and download the decision alongside the original report. The rules baseline shows where missing or conflicting evidence limits what I can conclude.
 
 ### Three-minute walkthrough
+
+The [video](https://github.com/Santhosh2Bhat/sentinelai/releases/download/v0.1.0/sentinelai-cli-walkthrough-3min.mp4) is a 180-second annotated CLI composition made from actual captured offline outputs, with English captions and a scripted review, without audio narration. It is not a browser recording or a user pilot. The [release evidence archive](https://github.com/Santhosh2Bhat/sentinelai/releases/download/v0.1.0/sentinelai-cli-walkthrough-evidence.zip) supplies the capture transcript, source hashes, and reproducible composition helpers. The table below is the separate live-dashboard rehearsal script.
 
 Before the interview, start the [local dashboard](../../README.md#run-the-investigation-screen-and-api-locally) and keep a terminal open in the project directory. The walkthrough uses the bundled synthetic data and runs offline.
 
@@ -116,7 +130,7 @@ Before the interview, start the [local dashboard](../../README.md#run-the-invest
 | 0:35–1:10 | Select **Pilot Detection** and show its end evidence, `r004`, logged after the intrusion selection window. Select **Branch B Prevention** and show why the absence of a matching intrusion yields an inconclusive case. |
 | 1:10–1:55 | Return to **Branch A Prevention**. In **Review handoff**, enter `analyst-demo`, choose **Edit**, and write `Confirm the deployed inspection mode and effective Snort rule action for this device.` Download the review and source report. Point to the preserved findings and the SHA-256 that identifies the source report. |
 | 1:55–2:25 | Run the native syslog command below. Show the `Block` intrusion on line 2 and the blocked end on line 3. Explain why the `Allow` start on line 1 is initial context. |
-| 2:25–3:00 | Run `python3 -m sentinelai eval` and `python3 -m sentinelai eval-investigation`. State the 16/16 triage result and the three 8/8 rules scores as synthetic regression results. Explain that the optional Claude comparison measures whether model-selected retrieval earns an extra call, with findings and citation validation enforced in Python. |
+| 2:25–3:00 | Run `python3 -m sentinelai eval` and the investigation evaluator with `--suite regression` and `--suite audit`. State 16/16 triage and 8/8 findings, evidence, and next checks per investigation suite as synthetic regression results. Mention the audit’s 7/8 to 8/8 request-scope repair. Explain that the optional Claude comparison measures whether model-selected retrieval earns an extra call, with findings and citation validation enforced in Python. |
 
 ```bash
 python3 -m sentinelai triage --input-format ftd-syslog \

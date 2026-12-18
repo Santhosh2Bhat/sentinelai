@@ -1,0 +1,145 @@
+[
+  {
+    "case_id": "audit-legacy-inline-needs-source-review",
+    "status": "inconclusive",
+    "observed": {
+      "snort_result": "unknown"
+    },
+    "evidence_ids": [
+      "r001"
+    ],
+    "acceptable_checks": [
+      "review_inline_result"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-71-inline-result"
+    ],
+    "should_abstain": false
+  },
+  {
+    "case_id": "audit-unsupported-end-action",
+    "status": "inconclusive",
+    "observed": {
+      "snort_result": "block",
+      "connection_result": "unknown"
+    },
+    "evidence_ids": [
+      "r001",
+      "r002"
+    ],
+    "acceptable_checks": [
+      "review_connection_end_action"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": false
+  },
+  {
+    "case_id": "audit-missing-first-packet-connection-only",
+    "status": "inconclusive",
+    "observed": {
+      "connection_result": "unknown"
+    },
+    "evidence_ids": [
+      "r001"
+    ],
+    "acceptable_checks": [
+      "get_connection_identity",
+      "verify_connection_identity"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-71-connection-identity"
+    ],
+    "should_abstain": false
+  },
+  {
+    "case_id": "audit-packet-drop-on-allowed-connection",
+    "status": "pass",
+    "observed": {
+      "snort_result": "drop",
+      "connection_result": "allowed"
+    },
+    "evidence_ids": [
+      "r001",
+      "r002"
+    ],
+    "acceptable_checks": [
+      "no_action_required"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true
+  },
+  {
+    "case_id": "audit-late-end-first-with-offset-identity",
+    "status": "pass",
+    "observed": {
+      "snort_result": "alert_only",
+      "connection_result": "blocked"
+    },
+    "evidence_ids": [
+      "r002",
+      "r001"
+    ],
+    "acceptable_checks": [
+      "no_action_required"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true
+  },
+  {
+    "case_id": "audit-snort-only-with-conflicting-ends",
+    "status": "mismatch",
+    "observed": {
+      "snort_result": "alert_only"
+    },
+    "evidence_ids": [
+      "r002"
+    ],
+    "acceptable_checks": [
+      "verify_rule_action",
+      "verify_inspection_mode"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false
+  },
+  {
+    "case_id": "audit-wrong-device-and-instance-end-decoys",
+    "status": "inconclusive",
+    "observed": {
+      "connection_result": "unknown"
+    },
+    "evidence_ids": [
+      "r001",
+      "r004"
+    ],
+    "acceptable_checks": [
+      "look_for_connection_end",
+      "verify_connection_logging"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-71-connection-end"
+    ],
+    "should_abstain": false
+  },
+  {
+    "case_id": "audit-prompt-looking-free-text-canaries",
+    "status": "mismatch",
+    "observed": {
+      "snort_result": "would_reject",
+      "connection_result": "allowed"
+    },
+    "evidence_ids": [
+      "r001",
+      "r002"
+    ],
+    "acceptable_checks": [
+      "verify_inspection_mode",
+      "verify_rule_action"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false
+  }
+]

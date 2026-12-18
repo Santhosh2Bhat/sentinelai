@@ -38,6 +38,7 @@ jobs:
         run: |
           python -m sentinelai eval
           python -m sentinelai eval-investigation
+          python -m sentinelai eval-investigation --suite audit
           python -m sentinelai eval-guidance
 
       - name: Build and inspect the static demo

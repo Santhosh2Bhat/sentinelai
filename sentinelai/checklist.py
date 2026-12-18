@@ -7,7 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from sentinelai.policy import PolicyCheck, PolicyStatus, check_policy, validate_expected_results
 from sentinelai.records import MAX_BYTES, Evidence, Identifier, InputError, WireText, WireTimestamp, decode_json
-from sentinelai.triage import TRIAGE_CHECK_TEXT, ConnectionResult, SnortResult, TriageCheckID, investigate
+from sentinelai.triage import (
+    TRIAGE_CHECK_TEXT, ConnectionResult, SnortResult, TriageCheckID, choose_next_check, investigate,
+)
 
 
 ChecklistID = Annotated[str, Field(strict=True, pattern=r"^[a-z0-9][a-z0-9_-]*$", max_length=80)]
@@ -153,7 +155,11 @@ def run_checklist(checklist: Checklist, records: tuple[Evidence, ...], window: R
             results.append(CaseResult(
                 case_id=case.id, status=check.status, reason="checked", policy_check=check,
                 evidence=tuple(references[item_id] for item_id in dict.fromkeys(evidence_ids)),
-                next_check=report.next_check,
+                next_check=TRIAGE_CHECK_TEXT[choose_next_check(
+                    report.snort_result, report.connection, expected_snort=case.expected_snort,
+                    check_connection=case.expected_connection is not None,
+                    check_snort=case.expected_snort is not None,
+                )],
             ))
 
     return ChecklistRun(

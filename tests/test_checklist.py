@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from sentinelai.triage import TRIAGE_CHECK_TEXT
+
 
 REPO = Path(__file__).resolve().parents[1]
 START = "2026-12-03T10:00:00Z"
@@ -42,14 +44,15 @@ class ChecklistCliTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.directory = Path(temp.name)
 
-    def run_checklist(self, cases, events, *, schema_version="1"):
+    def run_checklist(self, cases, events=None, *, schema_version="1"):
         checklist = self.directory / "checklist.json"
         checklist.write_text(
             json.dumps({"schema_version": schema_version, "id": "qa-run", "cases": cases}),
             encoding="utf-8",
         )
         export = self.directory / "events.jsonl"
-        export.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
+        if events is not None:
+            export.write_text("".join(json.dumps(event) + "\n" for event in events), encoding="utf-8")
         return subprocess.run(
             [sys.executable, "-m", "sentinelai", "checklist",
              "--checklist", str(checklist), "--file", str(export),
@@ -114,6 +117,115 @@ class ChecklistCliTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["cases"][0]["status"], "pass")
+
+    def test_requested_fields_control_next_check_and_citations_for_the_same_export(self):
+        alert = intrusion(START, 101, 1, result="Alert")
+        blocked = connection_end(alert, "2026-12-03T10:00:02Z")
+        allowed = {**blocked, "timestamp": "2026-12-03T10:00:03Z", "action": "Allow"}
+        events = [alert, blocked, allowed]
+        selector = {"id": "scoped-test", "device_uuid": "dev-a", "sid": 101}
+        scenarios = (
+            ({"expected_snort": "block"}, "mismatch", "verify_rule_action", ["r001"],
+             {"snort_result": "alert_only"}),
+            ({"expected_snort": "block", "expected_connection": "blocked"}, "mismatch",
+             "compare_end_actions", ["r001", "r002", "r003"],
+             {"snort_result": "alert_only", "connection_result": "needs_review"}),
+            ({"expected_connection": "blocked"}, "inconclusive", "compare_end_actions",
+             ["r001", "r002", "r003"], {"connection_result": "needs_review"}),
+        )
+        original_export = None
+        for index, (expectations, status, check, evidence_ids, observed) in enumerate(scenarios):
+            with self.subTest(expectations=expectations):
+                result = self.run_checklist([{**selector, **expectations}], events if index == 0 else None)
+
+                self.assertEqual(result.returncode, 1, result.stderr)
+                case = json.loads(result.stdout)["cases"][0]
+                self.assertEqual(case["status"], status)
+                self.assertEqual(case["next_check"], TRIAGE_CHECK_TEXT[check])
+                self.assertEqual([item["id"] for item in case["evidence"]], evidence_ids)
+                self.assertEqual(
+                    {item["field"]: item["observed"] for item in case["policy_check"]["comparisons"]}, observed,
+                )
+                cited = set(evidence_ids)
+                self.assertTrue(all(set(item["evidence_ids"]).issubset(cited)
+                                    for item in case["policy_check"]["comparisons"]))
+                current_export = (self.directory / "events.jsonl").read_bytes()
+                if original_export is None:
+                    original_export = current_export
+                self.assertEqual(current_export, original_export)
+        standalone = subprocess.run(
+            [sys.executable, "-m", "sentinelai", "triage", "--file", str(self.directory / "events.jsonl"),
+             "--alert", "r001", "--json"], cwd=REPO, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(standalone.returncode, 0, standalone.stderr)
+        report = json.loads(standalone.stdout)
+        self.assertEqual(report["next_check"], TRIAGE_CHECK_TEXT["compare_end_actions"])
+        self.assertEqual(report["connection"]["outcome"], "needs_review")
+
+    def test_snort_only_unknown_inline_result_ignores_missing_connection_identity(self):
+        alert = intrusion(START, 101, 1, result="Future Inline Result")
+        del alert["connection_instance_id"]
+        case = {"id": "packet-only", "device_uuid": "dev-a", "sid": 101, "expected_snort": "block"}
+
+        result = self.run_checklist([case], [alert])
+
+        self.assertEqual(result.returncode, 1, result.stderr)
+        checked = json.loads(result.stdout)["cases"][0]
+        self.assertEqual(checked["status"], "inconclusive")
+        self.assertEqual(checked["next_check"], TRIAGE_CHECK_TEXT["review_inline_result"])
+        self.assertEqual([item["id"] for item in checked["evidence"]], ["r001"])
+        self.assertEqual(checked["policy_check"]["comparisons"], [{
+            "field": "snort_result", "expected": "block", "observed": "unknown",
+            "status": "inconclusive", "evidence_ids": ["r001"],
+        }])
+        standalone = subprocess.run(
+            [sys.executable, "-m", "sentinelai", "triage", "--file", str(self.directory / "events.jsonl"),
+             "--alert", "r001", "--json"], cwd=REPO, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(standalone.returncode, 0, standalone.stderr)
+        report = json.loads(standalone.stdout)
+        self.assertEqual(report["next_check"], TRIAGE_CHECK_TEXT["get_connection_identity"])
+        self.assertEqual(report["snort_result"], "unknown")
+        self.assertEqual(report["connection"]["reason"], "missing_identity")
+
+    def test_connection_only_mismatch_ignores_unrequested_unknown_inline_result(self):
+        alert = intrusion(START, 101, 1, result="Future Inline Result")
+        allowed = {**connection_end(alert, "2026-12-03T10:00:02Z"), "action": "Allow"}
+        selector = {"id": "scoped-test", "device_uuid": "dev-a", "sid": 101}
+        scenarios = (
+            ({"expected_connection": "blocked"}, "mismatch", "review_cited_records", ["r001", "r002"],
+             {"connection_result": "allowed"}),
+            ({"expected_snort": "block"}, "inconclusive", "review_inline_result", ["r001"],
+             {"snort_result": "unknown"}),
+        )
+        original_export = None
+        for index, (expectations, status, check, evidence_ids, observed) in enumerate(scenarios):
+            with self.subTest(expectations=expectations):
+                result = self.run_checklist(
+                    [{**selector, **expectations}], [alert, allowed] if index == 0 else None,
+                )
+
+                self.assertEqual(result.returncode, 1, result.stderr)
+                case = json.loads(result.stdout)["cases"][0]
+                self.assertEqual(case["status"], status)
+                self.assertEqual(case["next_check"], TRIAGE_CHECK_TEXT[check])
+                self.assertEqual([item["id"] for item in case["evidence"]], evidence_ids)
+                self.assertEqual(
+                    {item["field"]: item["observed"] for item in case["policy_check"]["comparisons"]}, observed,
+                )
+                current_export = (self.directory / "events.jsonl").read_bytes()
+                if original_export is None:
+                    original_export = current_export
+                self.assertEqual(current_export, original_export)
+        standalone = subprocess.run(
+            [sys.executable, "-m", "sentinelai", "triage", "--file", str(self.directory / "events.jsonl"),
+             "--alert", "r001", "--json"], cwd=REPO, capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(standalone.returncode, 0, standalone.stderr)
+        report = json.loads(standalone.stdout)
+        self.assertEqual(report["next_check"], TRIAGE_CHECK_TEXT["review_inline_result"])
+        self.assertEqual(report["snort_result"], "unknown")
+        self.assertEqual(report["connection"]["outcome"], "allowed")
 
     def test_rejects_invalid_schema_expectations_and_duplicate_cases(self):
         case = {"id": "case-a", "device_uuid": "dev-a", "sid": 101, "expected_snort": "block"}

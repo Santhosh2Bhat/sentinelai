@@ -2,7 +2,7 @@
 
 SentinelAI checks Cisco Secure Firewall Threat Defense (FTD) events against expected behavior. It verifies one intrusion or a saved checklist and reports the Snort 3 result, the matching connection action, and the evidence behind each verdict.
 
-[Public synthetic demo](https://santhosh2bhat.github.io/sentinelai/) · [Source repository](https://github.com/Santhosh2Bhat/sentinelai) · [Verified container and CI run](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264)
+[Public synthetic demo](https://santhosh2bhat.github.io/sentinelai/) · [Source repository](https://github.com/Santhosh2Bhat/sentinelai) · [Historical container and CI run](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264)
 
 ## Run Phase 1 locally
 
@@ -27,7 +27,7 @@ python3 -m sentinelai triage --case ftd-would-drop --expect-snort drop
 python3 -m sentinelai triage --case ftd-alert-only --expect-connection allowed
 ```
 
-Add `--json` to include the status and per-field comparisons under `policy_check` in the triage report.
+Add `--json` to include the status and per-field comparisons under `policy_check` in the triage report. Checklist recommendations follow the requested fields: a Snort-only check does not ask the analyst to resolve unrelated connection evidence, and a connection-only check does not introduce an unrequested Snort policy question.
 
 ## Run a saved checklist
 
@@ -76,14 +76,14 @@ The command starts a temporary loopback API and sends 120 HTTP requests with up 
 
 The report gives p50 and p95 request latency, throughput, and failure counts. Latency covers opening the HTTP connection through reading the response body. The benchmark also checks that a 501-event export returns HTTP 422 and that a valid request still works afterward. Warmup and recovery checks run outside the measured sample. The command exits with a failure status if any response check fails.
 
-An example baseline on one ARM64 Mac with Python 3.11 and a single Uvicorn worker verified all 120 responses at each setting.
+The December 18 local Mac run verified 120/120 responses with zero failures at eight concurrent requests. It rejected the 501-event import with HTTP 422 and verified the valid request afterward. The earlier single-request baseline used an ARM64 Mac, Python 3.11, and one Uvicorn worker.
 
-| Max requests in flight | p50 | p95 | Requests per second |
-| ---: | ---: | ---: | ---: |
-| 1 | 3.8 ms | 4.3 ms | 245.1 |
-| 8 | 29.0 ms | 36.5 ms | 263.0 |
+| Run | Max requests in flight | p50 | p95 | Requests per second |
+| --- | ---: | ---: | ---: | ---: |
+| Historical baseline | 1 | 3.8 ms | 4.3 ms | 245.1 |
+| December 18 local run | 8 | 29.16 ms | 37.87 ms | 261.43 |
 
-Use the same settings and machine when comparing changes. This baseline covers the checklist endpoint with synthetic exports.
+Use the same settings and machine when comparing changes. These runs cover the local checklist endpoint with synthetic exports; they do not measure production traffic.
 
 ## Run the local Docker demo
 
@@ -104,6 +104,7 @@ Run the offline evaluations from the same image.
 ```bash
 docker run --rm --network=none sentinelai-demo python -m sentinelai eval
 docker run --rm --network=none sentinelai-demo python -m sentinelai eval-investigation
+docker run --rm --network=none sentinelai-demo python -m sentinelai eval-investigation --suite audit
 ```
 
 ## Build the static portfolio demo
@@ -129,7 +130,7 @@ python3 -m sentinelai eval
 
 ## Continuous integration
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, and manual dispatch. It runs the tests and all three offline evaluations, builds the Docker image, and checks health, dashboard assets, the normalized sample checklist, and the native syslog example. Every guidance case must pass. The workflow uses synthetic evidence and needs no AWS credentials.
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, and manual dispatch. It runs the tests, triage and guidance evaluations, and both investigation suites, builds the Docker image, and checks health, dashboard assets, the normalized sample checklist, and the native syslog example. Every rules finding, evidence check, next check, and guidance case must pass. A separate step changes one next-check return value in a temporary package copy: the evaluator must fail at 7/8 next checks while findings and evidence remain 8/8, then pass at 8/8 after restoration. The workflow uses synthetic evidence and needs no AWS credentials.
 
 ## Project guides
 
@@ -179,7 +180,7 @@ The latest comparison uses the cached pinned MiniLM model and the unchanged synt
 
 The optional agent defaults to Claude Opus 5.5 (`--model opus-5.5`) through `ChatBedrockConverse` from `us-east-1`. The default `--inference-scope us` selects `us.anthropic.claude-opus-5-5`, which can route requests within supported US Regions. For an account approved for global inference, `--inference-scope global` selects `global.anthropic.claude-opus-5-5`. Global inference can process model input and output in supported AWS commercial Regions worldwide. [AWS Opus 5.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-5.html) · [Global inference routing](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
 
-Select `--model haiku-4.5` explicitly for a budget run or to repeat the historical comparison below. It uses `us.anthropic.claude-haiku-4-5-20251001-v1:0` or `global.anthropic.claude-haiku-4-5-20251001-v1:0` according to the same scope flag. [AWS Haiku 4.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html)
+Select `--model haiku-4.5` explicitly for a budget comparison. Reproducing a historical result also requires its workflow commit and dependencies; changing the model alone runs the current workflow. It uses `us.anthropic.claude-haiku-4-5-20251001-v1:0` or `global.anthropic.claude-haiku-4-5-20251001-v1:0` according to the same scope flag. [AWS Haiku 4.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html)
 
 Use an approved AWS profile with Claude access and `bedrock:InvokeModel` permissions for the selected inference profile and its foundation model resources. The AWS SDK resolves credentials from its standard chain. Set `AWS_PROFILE` if you need to select a named profile. AWS bills inference usage through that account. The demo account requires explicit global scope: its US Haiku probe was denied and its global Opus 5.5 probe succeeded. A minimal global Fable 5.2 probe was denied by IAM, so Opus 5.5 is the strongest appropriate model verified for this account; no IAM policy was changed. Keep the US default for accounts approved for that profile. [AWS credential configuration](https://docs.aws.amazon.com/boto3/latest/guide/configuration.html) · [US inference IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html) · [Global inference IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
 
@@ -193,7 +194,7 @@ python3 -m sentinelai investigate --checklist examples/policy-checklist.json \
   --case-id branch-a-prevention --release 7.7 --model opus-5.5 --inference-scope global
 ```
 
-Python determines the policy result first. LangGraph gives Claude one read-only lookup and a second call to select a next check from approved options. Python validates the selection and cited IDs before showing the recommendation. If a step fails, the CLI returns the rules report and the fallback reason. Add `--json` to inspect the report and per-step timings. The workflow disables LangSmith tracing and reports its steps locally.
+Python determines the policy result first. Passing cases, cases without evidence, and ambiguous requested evidence return the rules handoff with zero model calls. For an actionable case, LangGraph gives Claude one read-only lookup and a second call to select a next check from approved options. A typed local candidate can request missing identity fields, an end record, or review of an unsupported action or Inline Result only when the cited records support that request. Policy or inspection-mode checks require retrieved Cisco guidance for the selected release. Reading a record instead is rejected with `guidance_required` before drafting, including on checkpoint resume. Python validates the choice and citations before showing the recommendation. If a step fails, the CLI returns the rules report and the fallback reason. Add `--json` to inspect the report and per-step timings. The workflow disables LangSmith tracing and reports its steps locally.
 
 Opus uses adaptive thinking at medium effort with a 4,096-token output limit that includes reasoning. Lookup selection uses automatic tool choice, and the handoff uses Bedrock's native JSON schema output followed by the same strict local validation. The read timeout is 120 seconds with no SDK retries. Refusals, rejected completions, and responses that reach the token limit are discarded. Failures return the rules report without automatically switching to a cheaper model.
 
@@ -212,27 +213,47 @@ python3 -m sentinelai investigate --checklist examples/policy-checklist.json \
   --pause-after-lookup .sentinel-checkpoints/branch-a.sqlite3
 ```
 
-Repeat the command with `--resume-from .sentinel-checkpoints/branch-a.sqlite3` in place of `--pause-after-lookup`, keeping the same model and inference scope. The local SQLite checkpoint contains the lookup reference, trace, and a fingerprint of the normalized inputs. Resume checks that fingerprint, rebuilds the scoped lookup result from the same inputs, and enters LangGraph at the handoff step. The trace keeps its original ID and includes both stages.
+Repeat the command with `--resume-from .sentinel-checkpoints/branch-a.sqlite3` in place of `--pause-after-lookup`, keeping the same model and inference scope. The local SQLite checkpoint contains the lookup reference, trace, and a fingerprint of the normalized inputs. Resume checks that fingerprint, rebuilds the scoped lookup result from the same inputs, and enters LangGraph at the handoff step. The trace keeps its original ID and includes both stages. Workflow version 2 is part of the fingerprint: checkpoints created by the earlier handoff workflow are rejected and must be created again.
 
 SQLite claims a checkpoint before drafting so only one resume can use that file. If the process stops after that claim, the handoff outcome may be unknown and another resume is rejected. The checkpoint covers the successful lookup boundary. Keep checkpoint files in a private local directory.
 
 ## Compare rules, fixed lookup and model-selected lookup
 
 ```bash
-python3 -m sentinelai eval-investigation
-python3 -m sentinelai eval-investigation --bedrock --model opus-5.5 --inference-scope global --json
-python3 -m sentinelai eval-investigation --bedrock --compare-fixed --model opus-5.5 --inference-scope global --json
+python3 -m sentinelai eval-investigation --suite regression
+python3 -m sentinelai eval-investigation --suite audit
+python3 -m sentinelai eval-investigation --suite regression --bedrock --compare-fixed \
+  --require-quality --model opus-5.5 --inference-scope global --json
+python3 -m sentinelai eval-investigation --suite audit --bedrock --compare-fixed \
+  --require-quality --model opus-5.5 --inference-scope global --json
 ```
 
-The first command scores Python's findings, evidence IDs, and next checks on eight versioned synthetic cases. The second runs the model-selected lookup and handoff on the same cases. The third adds a fixed lookup so you can measure what the model's lookup decision contributes beyond drafting the handoff. Use only the bundled synthetic cases for this global inference evaluation. `--inference-scope global` requires `--bedrock` on the evaluator.
+`regression` is the default suite. Each suite has eight versioned synthetic cases and a separate answer key. The audit cases were separately agent-authored and their hashes frozen before the first run. They exposed a Snort-only recommendation bug: rules scored 7/8 next checks before the scope fix and 8/8 afterward, with findings and evidence at 8/8 throughout. The audit set is now regression coverage; it has no external human review and establishes no production generalization. [Dataset provenance and hashes](docs/sentinelai/PLAN.md#release-evidence-and-remaining-validation)
 
-Both Claude paths start from the same verified facts, have the same lookup limit, and use the same model, handoff prompt, and citation checks. They can retrieve different evidence. The fixed path builds its lookup from case facts and makes one Claude call when the lookup succeeds. The model-selected path makes one call to choose the lookup and one to draft the handoff when both steps succeed.
+Both Claude paths start from the same verified facts, have the same lookup limit, and use the same model, handoff prompt, and citation checks. They can retrieve different evidence. The fixed path builds its lookup from case facts and makes one Claude call when the lookup succeeds. The model-selected path makes one call to choose the lookup and one to draft the handoff when both steps succeed. Ambiguous intrusion selection or conflicting requested end actions defer to the analyst without model calls. Free-text signature and reason fields, including synthetic prompt-injection canaries in the audit set, are excluded from model inputs and tool results.
 
-The report shows next-check accuracy, citation relevance, abstentions, fallbacks, latency, and model calls and tokens for each strategy. The paired score counts cases evaluated by both Claude paths and includes the rules recommendation whenever a path falls back. The answer key stays local. Both Bedrock commands use metered inference under the configured AWS profile. A credential or access failure stops further Bedrock calls while rules still cover the full set.
+The report shows next-check accuracy, citation support, abstentions, fallbacks, latency, model calls, and token usage. Its paired score includes the rules recommendation when a path falls back; assisted-only scores show how often assistance itself succeeds. Every invocation gates rules findings, evidence, and next checks, plus preservation of findings and supported assisted citations. `--require-quality` additionally requires correct, supported assistance on every non-abstention case and correct deferral on every labeled abstention; it requires `--bedrock`. An actionable rules fallback cannot pass that stricter gate.
 
-### Current Opus 5.5 comparison
+Use only the bundled synthetic cases for global inference. `--inference-scope global` requires `--bedrock`; Bedrock calls are metered under the configured AWS profile. A credential or access failure stops further calls while rules still cover the full set. The answer key stays local. Token usage is measured; AWS billing is separate.
 
-One live run with the pinned dependencies and `global.anthropic.claude-opus-5-5` completed all eight frozen synthetic cases without an access failure.
+### Current workflow comparison
+
+The final December 18 run of each suite used `global.anthropic.claude-opus-5-5`, the pinned dependencies, and the current guidance-routing guard. Both strict commands exited 0. Rules and both Claude paths scored 8/8 findings, evidence, and next checks in each suite, with zero unsupported assisted citations.
+
+| Suite | Claude path | Correct assisted checks | Correct deferrals | Model calls with usage | Input / output tokens | Median case latency |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Regression | Fixed lookup | 4/4 | 4/4 | 4/4 | 3,877 / 192 | 796.2 ms |
+| Regression | Model-selected lookup | 4/4 | 4/4 | 8/8 | 8,621 / 1,031 | 1,658.8 ms |
+| Audit | Fixed lookup | 6/6 | 2/2 | 6/6 | 5,185 / 265 | 1,607.2 ms |
+| Audit | Model-selected lookup | 6/6 | 2/2 | 12/12 | 11,121 / 720 | 3,375.7 ms |
+
+All 30 model calls reported usage. The regression paths each returned four intentional rules deferrals, and the audit paths each returned two; those cases made no model calls. Latencies include those deferrals. Model-selected lookup matched fixed lookup and rules on these known synthetic cases, used twice the model calls, and roughly doubled median case latency. This run establishes no recommendation-quality advantage for the extra lookup decision and no measured analyst benefit.
+
+The first December 18 candidate with supported local checks failed the strict gate on both suites: fixed lookup scored 8/8 next checks, while model-selected lookup scored 6/8. The selected path used generic record review for two policy cases per suite rather than retrieving the required guidance. Findings and evidence stayed 8/8 and unsupported assisted citations stayed at zero. Those failed attempts are part of the development record; safety preservation alone did not satisfy the quality gate.
+
+### Historical Opus 5.5 comparison at `da8c9d7`
+
+The [workflow and dependencies at `da8c9d7`](https://github.com/Santhosh2Bhat/sentinelai/blob/da8c9d7/README.md#current-opus-55-comparison) produced these measurements on eight synthetic cases before the handoff and request-scope fixes. They are retained as the before measurement.
 
 | Metric | Rules | Fixed lookup + Opus | Opus-selected lookup |
 | --- | ---: | ---: | ---: |
@@ -246,16 +267,11 @@ One live run with the pinned dependencies and `global.anthropic.claude-opus-5-5`
 | Median case latency, including fallbacks | 0.1 ms | 1,734.6 ms | 4,045.5 ms |
 | Unsupported assisted citations | — | 0 | 0 |
 
-Both Opus paths assisted all six eligible cases. The passing case and the case with no evidence used rules without model calls. Four assisted handoffs selected generic record review instead of the labeled specific next check; the current handoff flow restricts those incomplete or conflicting cases to that generic option. Opus completed the eligible lookups and preserved the findings, but changing the model did not fix this workflow limitation. Rules remain strongest on this set at 8/8 next checks, and analyst usefulness still requires human review.
+Both Opus paths assisted all six eligible cases. The passing case and the case with no evidence used rules without model calls. Four assisted handoffs selected generic record review instead of the labeled specific next check; that workflow restricted those incomplete or conflicting cases to the generic option. Opus completed the eligible lookups and preserved the findings, but the model upgrade alone did not repair the workflow. Those observations motivated the local evidence checks and explicit abstention policy. Analyst usefulness still requires human review.
 
-### Historical Haiku 4.5 comparison
+### Historical Haiku 4.5 comparison at `293c7df`
 
-The earlier live run used the same eight synthetic cases with the global Haiku 4.5 profile. To repeat that configuration, select Haiku explicitly:
-
-```bash
-python3 -m sentinelai eval-investigation --bedrock --compare-fixed \
-  --model haiku-4.5 --inference-scope global --json
-```
+The [workflow and dependencies at `293c7df`](https://github.com/Santhosh2Bhat/sentinelai/blob/293c7df/README.md#compare-rules-fixed-lookup-and-model-selected-lookup) produced the earlier global Haiku 4.5 results on the same eight synthetic cases. `--model haiku-4.5` on current code does not reproduce that earlier workflow.
 
 | Metric | Rules | Fixed lookup + Haiku | Haiku-selected lookup |
 | --- | ---: | ---: | ---: |
@@ -269,6 +285,10 @@ python3 -m sentinelai eval-investigation --bedrock --compare-fixed \
 | Unsupported assisted citations | — | 0 | 0 |
 
 Both historical Haiku workflows preserved the Python findings. Four model-selected lookups fell back after invalid tool calls. The two successful agent handoffs chose a generic review that missed the labeled next check. The 6/8 score includes six rules fallbacks and does not establish better assisted recommendations than Opus. These historical measurements also favored rules.
+
+## Three-minute walkthrough
+
+The 180-second annotated CLI composition uses actual captured offline command outputs, synthetic evidence, paced text reveals, and English captions. It has no audio narration. Its scripted review demonstrates the review format; it is not analyst feedback or a browser recording. [MP4 walkthrough](https://github.com/Santhosh2Bhat/sentinelai/releases/download/v0.1.0/sentinelai-cli-walkthrough-3min.mp4) · [Capture evidence archive](https://github.com/Santhosh2Bhat/sentinelai/releases/download/v0.1.0/sentinelai-cli-walkthrough-evidence.zip) · [`v0.1.0` release](https://github.com/Santhosh2Bhat/sentinelai/releases/tag/v0.1.0) · [Walkthrough script and interview notes](docs/sentinelai/INTERVIEW.md#three-minute-walkthrough)
 
 ## Review a handoff
 

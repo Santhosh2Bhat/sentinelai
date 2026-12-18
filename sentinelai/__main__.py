@@ -197,6 +197,14 @@ def main() -> int:
     investigation_eval = commands.add_parser("eval-investigation", help="Score next checks on bundled synthetic investigations")
     investigation_eval.add_argument("--bedrock", action="store_true", help="Include metered Claude calls on the bundled cases")
     investigation_eval.add_argument(
+        "--suite", choices=("regression", "audit"), default="regression",
+        help="Frozen synthetic case set. Audit cases were authored separately and are not human-reviewed.",
+    )
+    investigation_eval.add_argument(
+        "--require-quality", action="store_true",
+        help="Require correct assisted next checks on actionable cases and correct abstention (requires --bedrock)",
+    )
+    investigation_eval.add_argument(
         "--compare-fixed", action="store_true",
         help="Compare Claude-selected lookup with a fixed lookup and the same Claude handoff (requires --bedrock)",
     )
@@ -229,6 +237,8 @@ def main() -> int:
         triage.error("--input-format ftd-syslog requires --file")
     if args.command == "eval-investigation" and args.compare_fixed and not args.bedrock:
         investigation_eval.error("--compare-fixed requires --bedrock")
+    if args.command == "eval-investigation" and args.require_quality and not args.bedrock:
+        investigation_eval.error("--require-quality requires --bedrock")
     if args.command == "eval-investigation" and args.inference_scope != "us" and not args.bedrock:
         investigation_eval.error("--inference-scope global requires --bedrock")
     if args.command == "eval-investigation" and args.model != "opus-5.5" and not args.bedrock:
@@ -285,20 +295,22 @@ def main() -> int:
             print(f"Built the synthetic sample demo in {args.output}")
             return 0
         if args.command == "eval-investigation":
-            from sentinelai.investigation_eval import evaluate_investigations
+            from sentinelai.investigation_eval import evaluate_investigations, passes_quality_gate
 
             model = None
             if args.bedrock:
                 from sentinelai.bedrock_model import BedrockModel
 
                 model = BedrockModel(model=args.model, inference_scope=args.inference_scope)
-            result = evaluate_investigations(model, compare_fixed=args.compare_fixed)
+            result = evaluate_investigations(model, compare_fixed=args.compare_fixed, suite=args.suite)
             if args.json:
                 print(json.dumps(result, indent=2))
             else:
                 print_investigation_evaluation(result)
             rules = result["rules"]
-            if rules["findings_correct"] != rules["total"] or rules["evidence_correct"] != rules["total"]:
+            if any(rules[metric] != rules["total"] for metric in (
+                "findings_correct", "evidence_correct", "checks_correct",
+            )):
                 return 1
             if result["blocked_reason"] is not None:
                 return 1
@@ -308,6 +320,8 @@ def main() -> int:
                     score["findings_preserved"] != score["evaluated"] or score["unsupported_citations"]
                 ):
                     return 1
+            if args.require_quality and not passes_quality_gate(result):
+                return 1
             return 0
         if args.command == "guidance":
             corpus = load_corpus()

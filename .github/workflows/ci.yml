@@ -39,7 +39,70 @@ jobs:
           python -m unittest discover -s tests
           python -m sentinelai eval
           python -m sentinelai eval-investigation
+          python -m sentinelai eval-investigation --suite audit
           python -m sentinelai eval-guidance
+
+      - name: Verify the next-check regression gate
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import shutil
+          import subprocess
+          import sys
+          import tempfile
+          from hashlib import sha256
+          from pathlib import Path
+
+          source = Path.cwd() / "sentinelai"
+          checkout_rule = source / "triage.py"
+          checkout_bytes = checkout_rule.read_bytes()
+          target = 'return "verify_inspection_mode"'
+          replacement = 'return "review_cited_records"'
+          environment = os.environ.copy()
+          environment.pop("PYTHONPATH", None)
+          environment["PYTHONDONTWRITEBYTECODE"] = "1"
+
+          with tempfile.TemporaryDirectory(prefix="sentinelai-regression-gate-") as directory:
+              sandbox = Path(directory)
+              shutil.copytree(source, sandbox / "sentinelai", ignore=shutil.ignore_patterns("__pycache__"))
+              rule = sandbox / "sentinelai" / "triage.py"
+              original = rule.read_bytes()
+              text = original.decode("utf-8")
+              if text.count(target) != 1:
+                  raise SystemExit("The regression drill needs exactly one approved mutation target")
+              rule.write_text(text.replace(target, replacement, 1), encoding="utf-8")
+
+              def evaluate(expected_exit):
+                  process = subprocess.run(
+                      [sys.executable, "-B", "-m", "sentinelai", "eval-investigation", "--json"],
+                      cwd=sandbox, env=environment, capture_output=True, text=True, timeout=30,
+                  )
+                  if process.returncode != expected_exit:
+                      raise SystemExit(
+                          f"Expected evaluation exit {expected_exit}, got {process.returncode}: {process.stderr}"
+                      )
+                  scores = json.loads(process.stdout)["rules"]
+                  if scores["total"] != 8 or scores["findings_correct"] != 8 or scores["evidence_correct"] != 8:
+                      raise SystemExit(f"The drill changed an invariant outside next checks: {scores}")
+                  return scores
+
+              failed = evaluate(1)
+              if failed["checks_correct"] >= failed["total"]:
+                  raise SystemExit("The deliberate next-check regression was not detected")
+              print(f"Expected failure: exit 1; next checks {failed['checks_correct']}/{failed['total']}; findings/evidence 8/8")
+              print(f"Mutated temporary triage.py SHA-256: {sha256(rule.read_bytes()).hexdigest()}")
+
+              rule.write_bytes(original)
+              restored = evaluate(0)
+              if restored["checks_correct"] != restored["total"]:
+                  raise SystemExit("The restored next-check gate did not pass")
+              print(f"Restored pass: exit 0; next checks {restored['checks_correct']}/{restored['total']}; findings/evidence 8/8")
+
+          if checkout_rule.read_bytes() != checkout_bytes:
+              raise SystemExit("The regression drill changed the real checkout")
+          print(f"Real checkout triage.py unchanged; SHA-256: {sha256(checkout_bytes).hexdigest()}")
+          PY
 
       - name: Build the demo image
         run: docker build --tag sentinelai:ci .

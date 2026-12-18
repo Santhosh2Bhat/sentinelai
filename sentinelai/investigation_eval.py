@@ -21,8 +21,13 @@ _CLOUD_BLOCKERS = {
     "aws_credentials_expired", "aws_credentials_rejected", "aws_credentials_unavailable",
     "bedrock_access_denied", "bedrock_model_not_found",
 }
-_ABSTENTION_REASONS = {"not_required", "no_case_evidence", "no_guidance"}
+_ABSTENTION_REASONS = {"not_required", "no_case_evidence", "no_guidance", "ambiguous_case_evidence"}
 _USAGE_FIELDS = ("model_calls", "calls_with_usage", "input_tokens", "output_tokens")
+EvaluationSuite = Literal["regression", "audit"]
+_SUITE_FILES = {
+    "regression": ("investigation-cases.json", "investigation-answers.json"),
+    "audit": ("investigation-audit-cases.json", "investigation-audit-answers.json"),
+}
 
 
 class EvaluationCase(Fixture):
@@ -47,9 +52,12 @@ class EvaluationAnswer(Fixture):
     should_abstain: bool
 
 
-def load_evaluation_set() -> tuple[EvaluationSet, dict[str, EvaluationAnswer], str, str]:
-    inputs = (FIXTURE_DIR / "investigation-cases.json").read_bytes()
-    key = (FIXTURE_DIR / "investigation-answers.json").read_bytes()
+def load_evaluation_set(suite: EvaluationSuite = "regression") -> tuple[EvaluationSet, dict[str, EvaluationAnswer], str, str]:
+    if suite not in _SUITE_FILES:
+        raise InputError("Choose the regression or audit investigation suite")
+    cases_file, answers_file = _SUITE_FILES[suite]
+    inputs = (FIXTURE_DIR / cases_file).read_bytes()
+    key = (FIXTURE_DIR / answers_file).read_bytes()
     dataset = EvaluationSet.model_validate_json(inputs)
     answers = TypeAdapter(list[EvaluationAnswer]).validate_json(key)
     cases = {item.expectation.id for item in dataset.cases}
@@ -142,11 +150,14 @@ def _paired_check_scores(rows: list[dict]) -> dict[str, int]:
     }
 
 
-def evaluate_investigations(model: InvestigationModel | None = None, *, compare_fixed: bool = False) -> dict:
+def evaluate_investigations(
+    model: InvestigationModel | None = None, *, compare_fixed: bool = False,
+    suite: EvaluationSuite = "regression",
+) -> dict:
     if compare_fixed and model is None:
         raise InputError("The fixed-evidence comparison requires a model")
 
-    dataset, answers, dataset_digest, key_digest = load_evaluation_set()
+    dataset, answers, dataset_digest, key_digest = load_evaluation_set(suite)
     corpus = load_corpus()
     if model is not None:
         from sentinelai.investigation import run_investigation
@@ -195,6 +206,7 @@ def evaluate_investigations(model: InvestigationModel | None = None, *, compare_
 
     rule_scores = [row["rules"] for row in rows]
     return {
+        "suite": suite,
         "dataset_version": dataset.version,
         "dataset_sha256": dataset_digest,
         "answer_key_sha256": key_digest,
@@ -214,3 +226,20 @@ def evaluate_investigations(model: InvestigationModel | None = None, *, compare_
         "comparison": _paired_check_scores(rows) if compare_fixed else None,
         "cases": rows,
     }
+
+
+def passes_quality_gate(report: dict) -> bool:
+    """Require useful assistance on actionable cases and explicit deferral on others."""
+    for strategy in ("agent", "fixed"):
+        if report[strategy] is None:
+            continue
+        for row in report["cases"]:
+            score = row[strategy]
+            if score is None or not score["check_correct"] or not score["supported_citations"]:
+                return False
+            if row["expected"]["should_abstain"]:
+                if not score["correct_abstention"]:
+                    return False
+            elif score["mode"] != "assisted":
+                return False
+    return report["agent"] is not None
