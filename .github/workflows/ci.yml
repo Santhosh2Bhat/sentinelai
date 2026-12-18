@@ -41,6 +41,7 @@ jobs:
           python -m sentinelai eval-investigation
           python -m sentinelai eval-investigation --suite audit
           python -m sentinelai eval-policy --suite dev --require-quality
+          python -m sentinelai eval-policy --suite validation --require-quality
           python -m sentinelai eval-guidance
 
       - name: Verify the next-check regression gate

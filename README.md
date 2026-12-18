@@ -133,11 +133,11 @@ python3 -m sentinelai eval
 python3 -m sentinelai eval-policy --suite dev --require-quality
 ```
 
-Local validation and [hosted CI at `60ae8c5`](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50365814828) passed 205 tests and all prior offline gates. The new development reference evaluation passed 4/4 cases for both strategies. It reports `offline_reference`, so this is contract/regression evidence rather than a live-model quality pass.
+The published v0.2.0 local checks and [hosted CI at `60ae8c5`](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50365814828) passed 205 tests and all prior offline gates. Current v0.2.1 local checks passed 217 tests, including recovery from a reopened SQLite journal without repeating inference or usage for the saved selected read. Both development and validation reference evaluations pass 4/4 for each strategy. Reference execution reports `offline_reference`, so those evaluations establish local contracts rather than live-model quality. The separate live validation result is below; new hosted CI is tracked through the workflow link.
 
 ## Continuous integration
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, and manual dispatch. It runs the tests, triage and guidance evaluations, and both investigation suites, builds the Docker image, and checks health, dashboard assets, the normalized sample checklist, and the native syslog example. Every rules finding, evidence check, next check, and guidance case must pass. A separate step changes one next-check return value in a temporary package copy: the evaluator must fail at 7/8 next checks while findings and evidence remain 8/8, then pass at 8/8 after restoration. The workflow uses synthetic evidence and needs no AWS credentials. Policy checks include the development reference gate and tests asserting the known invalid-oracle block; they do not claim a strict held-out pass. The original v0.1 hosted CI passed 105 tests. The linked v0.2 engineering run passed 205 tests, the regression drill, Docker build, and container samples. [Current hosted CI status](https://github.com/Santhosh2Bhat/sentinelai/actions/workflows/ci.yml)
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, and manual dispatch. It runs the tests, triage and guidance evaluations, and both investigation suites, builds the Docker image, and checks health, dashboard assets, the normalized sample checklist, and the native syslog example. Every rules finding, evidence check, next check, and guidance case must pass. A separate step changes one next-check return value in a temporary package copy: the evaluator must fail at 7/8 next checks while findings and evidence remain 8/8, then pass at 8/8 after restoration. The workflow uses synthetic evidence and needs no AWS credentials. Policy checks include development and validation reference gates and tests asserting the known invalid-oracle block; they do not claim a strict pass of the defective original held-out suite. The original v0.1 hosted CI passed 105 tests. The linked v0.2 engineering run passed 205 tests, the regression drill, Docker build, and container samples. [Current hosted CI status](https://github.com/Santhosh2Bhat/sentinelai/actions/workflows/ci.yml)
 
 ## Project guides
 
@@ -185,33 +185,41 @@ The latest comparison uses the cached pinned MiniLM model and the unchanged synt
 
 ## Investigate deployed policy with adaptive tool reads
 
-The adaptive policy investigator is experimental in the v0.2.0 preview. The fixed collector is the current measured policy baseline: select `--strategy fixed` with a fresh journal to use it. Both remain subject to evidence checks and analyst review; the live results below establish no adaptive advantage. A selected normalized event is loaded before the model starts. The model sees a catalog of artifact IDs, kinds, and revision identifiers; policy values appear only after a read. After each result, it chooses the next policy snapshot, deployment history, release-filtered guidance search, or finish action. The application supplies no precomputed route.
+The adaptive policy investigator remains experimental after the published v0.2.0 preview. The v0.2.1 protocol and separate validation result are documented below. The fixed collector is the current measured policy baseline: select `--strategy fixed` with a fresh journal to use it. Both remain subject to evidence checks and analyst review; the live results below establish no adaptive advantage. A selected normalized event is loaded before the model starts. The model sees a catalog of artifact IDs, kinds, and revision identifiers; policy values appear only after a read. After each result, it chooses the next policy snapshot, deployment history, release-filtered guidance search, or finish action. The application supplies no precomputed route.
 
 ```bash
 python3 -m pip install -r requirements-agent.txt
 mkdir -m 700 -p .sentinel-runs
 python3 -m sentinelai investigate-policy --example c047 \
-  --run-state .sentinel-runs/c047.sqlite3 --inference-scope global --json
+  --run-state .sentinel-runs/c047-v2.sqlite3 --inference-scope global --json
 ```
 
 This command uses metered Bedrock inference. The loop allows at most four reads and five model calls including finish. Python checks device and SID scope, snapshot validity at the relevant time, the revision active in deployment history, guidance support, and citations. It requires the most specific supported outcome and preserves uncertainty when evidence is missing or contradictory. A finding that policy is consistent with a hypothetical action does not establish network delivery or a unique root cause. This loop is implemented in Python; the earlier `investigate` command below retains LangGraph.
 
 For your own approved inputs, replace `--example` with all of `--checklist`, `--file`, `--start`, `--end`, `--case-id`, `--release`, and `--context`. The context file supplies typed policy snapshots and deployment histories; its [contract](sentinelai/policy_context.py) is separate from the event export. `--input-format ftd-syslog` selects the supported native importer. Use a new `--run-state` for a fresh investigation.
 
+### Protocol bounds in v0.2.1
+
+When a response proposes two to four read calls, the application validates the entire batch, executes only its first read, and discards the rest. The next model decision receives a fresh projection containing that read’s result. Malformed, duplicate, mixed read/finish, or otherwise invalid batches fail before any read from that batch executes. The four-read/five-call bounds stay the same. `proposed_read_count` is recorded only for a valid proposed batch.
+
+Source descriptions distinguish event IDs (`r...`), policy snapshots (`p...`), deployment histories (`d...`), and guidance passage IDs from observation rows (`o...`). An observation row is not a source citation. These protocol changes do not establish the cause of the earlier invalid-tool failures.
+
 ### Resume or reconcile a policy investigation
 
-Repeat the same investigation command with `--resume`. A completed run returns its saved result without another provider request; an interrupted run continues only when its journal state permits it and its input/model fingerprint matches.
+Protocol fingerprint `adaptive-2` rejects `adaptive-1` journals. Start a new run in a new journal after this upgrade; there is no automatic migration. The commands here use a new `c047-v2.sqlite3` path.
+
+Within the same protocol version, repeat the same investigation command with `--resume`. A completed run returns its saved result without another provider request; an interrupted run continues only when its journal state permits it and its input/model fingerprint matches.
 
 ```bash
-python3 -m sentinelai policy-run-status --run-state .sentinel-runs/c047.sqlite3
+python3 -m sentinelai policy-run-status --run-state .sentinel-runs/c047-v2.sqlite3
 python3 -m sentinelai investigate-policy --example c047 \
-  --run-state .sentinel-runs/c047.sqlite3 --inference-scope global --resume --json
+  --run-state .sentinel-runs/c047-v2.sqlite3 --inference-scope global --resume --json
 ```
 
 `policy-run-status` returns operational metadata only. The private SQLite journal uses owner-only permissions, compare-and-swap leases, saved tool actions, and an attempt record written before each provider request. If the process stops while a provider request is in flight, the response and charge may be unknown. Normal resume blocks that state. After reconciling it, an operator can explicitly acknowledge a possible repeated call and charge:
 
 ```bash
-python3 -m sentinelai recover-policy-run --run-state .sentinel-runs/c047.sqlite3 \
+python3 -m sentinelai recover-policy-run --run-state .sentinel-runs/c047-v2.sqlite3 \
   --acknowledge-possible-repeat --note 'Reviewed the interrupted request; accept a possible repeat.'
 ```
 
@@ -232,7 +240,7 @@ The new frozen dataset contains four development and six held-out synthetic case
 
 ### Measured policy results
 
-All three saved live comparisons used `global.anthropic.claude-opus-5-5`. Every paired `--require-quality` run failed. Full quality requires the expected outcome, required evidence, guidance and abstention checks, and a result that did not fall back. The latest development and first held-out captures use [frozen source A, `0ccb2fb`](https://github.com/Santhosh2Bhat/sentinelai/tree/0ccb2fbd38969e3f6f1b8b72a04139c9512b48d9); the first development measurement precedes that freeze.
+The following three v0.2.0 live comparisons used `global.anthropic.claude-opus-5-5`. Every paired `--require-quality` run failed. Full quality requires the expected outcome, required evidence, guidance and abstention checks, and a result that did not fall back. The latest development and first held-out captures use [frozen source A, `0ccb2fb`](https://github.com/Santhosh2Bhat/sentinelai/tree/0ccb2fbd38969e3f6f1b8b72a04139c9512b48d9); the first development measurement precedes that freeze.
 
 | Run | Strategy | Outcome matches | Full quality | Fallbacks | Reads | Model calls | Input / output tokens | Median case latency |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -248,6 +256,30 @@ All 63 model attempts reported token usage. The first development run failed bec
 The fixed collector matched more complete quality checks in the latest development and first held-out runs, with fewer calls and lower median latency. Adaptive read totals include early failures; lower read counts do not establish more efficient successful investigations. Later general state and claim hardening uses independently handcrafted unit tests. These source-A captures supply no live-quality pass for a later release head.
 
 The v0.2.0 preview replay includes all four latest-development cases, including the adaptive failure, with source-A provenance. It distinguishes a fallback safe stop from a completed abstention supported by evidence. Offline reference evaluation demonstrates only local contracts; only a captured Bedrock execution supplies real-model evidence. Playback itself makes no inference requests. Visual browser verification, the owner self-test, and an external analyst pilot remain pending; no human feedback or analyst benefit has been recorded.
+
+### v0.2.1 validation result
+
+```bash
+python3 -m sentinelai eval-policy --suite validation --require-quality --json
+python3 -m sentinelai eval-policy --suite validation --bedrock --require-quality \
+  --model opus-5.5 --inference-scope global \
+  --run-directory .sentinel-runs/validation-comparison --json
+```
+
+The first Bedrock validation run at [frozen source D, `f89701f`](https://github.com/Santhosh2Bhat/sentinelai/tree/f89701ffdad7688925c00ae187c253e4be1db7fc) passed the paired strict gate. Both strategies passed outcome, required-evidence, guidance, and abstention checks on all four new synthetic cases, with zero fallbacks and no oracle issues.
+
+| Strategy | Outcome matches | Full quality | Fallbacks | Reads | Model calls | Calls with usage | Input / output tokens | Median case latency |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fixed | 4/4 | 4/4 | 0 | 13 | 4 | 4/4 | 9,506 / 1,277 | 3,605.5 ms |
+| Adaptive | 4/4 | 4/4 | 0 | 11 | 15 | 15/15 | 37,002 / 2,779 | 8,751.5 ms |
+
+Adaptive selection saved two local reads, but used 15 model calls versus four, more tokens, and higher median latency. Fixed collection remains the measured baseline; this result establishes no adaptive quality advantage or analyst benefit.
+
+Every live response proposed a single action, so this run contains no `proposed_read_count` fields and does not exercise batch selection. Batch validation and reopened-journal recovery are covered by local tests. The new pass cannot be attributed to batch handling or source-ID instructions: it uses different cases, the exact cause of the earlier invalid calls is unknown, and a separate baseline diagnostic had already completed the earlier development example. A provider flag intended to disable parallel calls was rejected before inference and was not shipped.
+
+The four validation cases were independently agent-authored and blindly agent-reviewed without reading the old cases, engine, reference controller, or model outputs. They were frozen before the first run, and the implementation team kept them sealed until the source freeze. They have no human review or representative production validation. This first execution exposed the set; future reruns are regression or diagnostic evidence. [Freeze time, hashes, and provenance](docs/sentinelai/PLAN.md#v021-validation-provenance-and-results)
+
+The public replay continues to show all four original source-A development cases, including the failure, for the pending owner self-test. New source-D traces are separate release evidence. The v0.2.0 failed runs and frozen labels remain unchanged. Visual browser verification and human feedback remain pending.
 
 ## Investigate a case with Claude on AWS Bedrock
 
