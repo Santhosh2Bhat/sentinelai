@@ -275,6 +275,126 @@ class PolicyReplayWebTests(unittest.TestCase):
         self.assertIn("explicit local feedback passed", result.stdout)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is required for the replay interaction test")
+    def test_fallback_is_a_safe_stop_distinct_from_a_completed_abstention(self):
+        bundle = replay_bundle()
+        fallback = bundle["cases"][0]["result"]
+        fallback.update(mode="fallback", outcome="insufficient_evidence", reason="invalid_tool_call",
+                        next_check="Collect the event-time policy and deployment records.")
+        fallback["observations"] = fallback["observations"][:2]
+        fixed = bundle["cases"][0]["fixed"]
+        fixed.update(outcome="insufficient_evidence", reason="verified_handoff")
+        script = VM_TEST.split("(async () => {", 1)[0] + r"""
+        (async () => {
+          vm.runInContext(source, context);
+          await run('replayReady');
+          const rows = allNodes(get('strategy-comparison')).filter(element => element.tagName === 'TR')
+            .map(row => row.children.map(cell => cell.textContent));
+          const row = label => rows.find(cells => cells[0] === label);
+          assert.deepEqual(row('Execution mode'), ['Execution mode', 'Fallback', 'Fixed']);
+          assert.deepEqual(row('Completion'), ['Completion', 'Safe stop · no AI finding accepted', 'Completed · evidence checks passed']);
+          assert.deepEqual(row('Outcome'), ['Outcome', 'More evidence is needed', 'More evidence is needed']);
+          assert.deepEqual(row('Reason'), ['Reason', 'Invalid model tool response', 'Evidence checks passed']);
+          assert.match(get('tool-timeline').children.at(-1).textContent, /Safe stop.*No AI finding accepted/);
+          assert.doesNotMatch(get('tool-timeline').children.at(-1).textContent, /Validated/);
+          run('navigateTo(1)');
+          assert.equal(get('next-stage').textContent, 'View safe stop →');
+          assert.equal(get('review-fields').disabled, true);
+          get('next-stage').click();
+          assert.equal(get('replay-heading').textContent, 'Safe stop');
+          assert.equal(get('stage-status').textContent, 'Safe stop');
+          assert.equal(get('stage-status').dataset.status, 'fallback');
+          assert.match(get('stage-description').textContent, /stopped safely without accepting an AI finding/);
+          assert.doesNotMatch(get('stage-description').textContent, /checked this bounded conclusion/);
+          assert.match(get('stage-content').textContent, /Safe stop: no AI finding accepted/);
+          assert.match(get('stage-content').textContent, /Recorded outcome: More evidence is needed/);
+          assert.match(get('stage-content').textContent, /Next evidence check/);
+          assert.match(get('stage-content').textContent, /Collect the event-time policy and deployment records\./);
+          assert.match(get('stage-content').textContent, /Stop reason: Invalid model tool response/);
+          assert.doesNotMatch(get('stage-content').textContent, /Approved next check|Application-validated recommendation/);
+          assert.equal(get('next-stage').disabled, true);
+          assert.equal(get('review-fields').disabled, false);
+          for (const id of ['review-rating', 'review-seconds', 'review-note']) assert.equal(get(id).value, '');
+          get('replay-review-form').listeners.get('submit')({ preventDefault() {} });
+          assert.equal(downloads.length, 0);
+          assert.match(get('review-status').textContent, /Choose your own assessment/);
+          get('review-rating').value = 'reject';
+          get('replay-review-form').listeners.get('submit')({ preventDefault() {} });
+          assert.equal(downloads.length, 1);
+          const feedback = JSON.parse(await downloads[0].file.text());
+          assert.equal(feedback.run_id, bundle.cases[0].result.run_id);
+          assert.equal(feedback.rating, 'reject');
+          assert.equal(feedback.note, '');
+          assert.equal(feedback.approximate_seconds, null);
+          assert.equal(requests.length, 1);
+          run('selectScenario(1)');
+          for (const id of ['review-rating', 'review-seconds', 'review-note']) assert.equal(get(id).value, '');
+        })().catch(error => { console.error(error); process.exitCode = 1; });
+        """
+        result = subprocess.run([shutil.which("node"), "-e", script, str(SCRIPT), str(PAGE)], input=json.dumps(bundle), cwd=ROOT, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the replay interaction test")
+    def test_safe_stop_without_observations_and_fixed_side_fallback(self):
+        bundle = replay_bundle()
+        result = bundle["cases"][0]["result"]
+        result.update(mode="fallback", outcome="insufficient_evidence", reason="model_unavailable")
+        result["observations"] = []
+        for key in ("event_ids", "artifact_ids", "guidance_ids"):
+            result[key] = []
+        script = VM_TEST.split("(async () => {", 1)[0] + r"""
+        (async () => {
+          vm.runInContext(source, context);
+          await run('replayReady');
+          assert.equal(get('tool-timeline').children.length, 1);
+          assert.equal(get('replay-heading').textContent, 'Safe stop');
+          assert.match(get('stage-content').textContent, /Stop reason: Model unavailable/);
+          assert.match(get('observation-sources').textContent, /No source observation was recorded/);
+          assert.equal(get('previous-stage').disabled, true);
+          assert.equal(get('next-stage').disabled, true);
+          assert.equal(get('review-fields').disabled, false);
+          assert.equal(get('review-rating').value, '');
+          run('replayState.bundle.cases[0].fixed = replayState.bundle.cases[0].result; replayState.bundle.cases[0].result = {...replayState.bundle.cases[1].result, outcome: "insufficient_evidence", reason: "verified_handoff"}; selectScenario(0)');
+          const rows = allNodes(get('strategy-comparison')).filter(element => element.tagName === 'TR')
+            .map(row => row.children.map(cell => cell.textContent));
+          const row = label => rows.find(cells => cells[0] === label);
+          assert.deepEqual(row('Execution mode'), ['Execution mode', 'Adaptive', 'Fallback']);
+          assert.deepEqual(row('Completion'), ['Completion', 'Completed · evidence checks passed', 'Safe stop · no AI finding accepted']);
+          assert.deepEqual(row('Outcome'), ['Outcome', 'More evidence is needed', 'More evidence is needed']);
+          run('navigateTo(999)');
+          assert.equal(get('replay-heading').textContent, 'Validated handoff');
+          assert.match(get('stage-content').textContent, /Approved next check/);
+          assert.equal(requests.length, 1);
+        })().catch(error => { console.error(error); process.exitCode = 1; });
+        """
+        completed = subprocess.run([shutil.which("node"), "-e", script, str(SCRIPT), str(PAGE)], input=json.dumps(bundle), cwd=ROOT, capture_output=True, text=True, timeout=15)
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the replay interaction test")
+    def test_unknown_stop_reasons_do_not_expose_arbitrary_recorded_error_details(self):
+        script = VM_TEST.split("(async () => {", 1)[0] + r"""
+        (async () => {
+          vm.runInContext(source, context);
+          await run('replayReady');
+          run('navigateTo(999)');
+          assert.equal(get('replay-heading').textContent, 'Safe stop');
+          assert.match(get('stage-content').textContent, /Stop reason: Investigation stopped/);
+          for (const id of ['stage-content', 'strategy-comparison', 'tool-timeline']) {
+            assert.equal(get(id).textContent.includes(bundle.cases[0].result.reason), false);
+            assert.equal(allNodes(get(id)).some(element => ['IMG', 'SCRIPT'].includes(element.tagName)), false);
+          }
+          assert.equal(get('review-rating').value, '');
+          assert.equal(downloads.length, 0);
+          assert.equal(requests.length, 1);
+        })().catch(error => { console.error(error); process.exitCode = 1; });
+        """
+        for reason in ("<img src=x onerror=alert(1)>", "private_provider_error_details"):
+            with self.subTest(reason=reason):
+                bundle = replay_bundle()
+                bundle["cases"][0]["result"].update(mode="fallback", outcome="insufficient_evidence", reason=reason)
+                result = subprocess.run([shutil.which("node"), "-e", script, str(SCRIPT), str(PAGE)], input=json.dumps(bundle), cwd=ROOT, capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the replay interaction test")
     def test_invalid_recording_fails_closed_without_showing_untrusted_error_data(self):
         bundle = replay_bundle()
         bundle["provenance"] = "private-untrusted-source-value"

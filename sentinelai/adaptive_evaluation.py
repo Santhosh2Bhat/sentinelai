@@ -81,6 +81,30 @@ def prepare_policy_case(item: PolicyEvaluationCase, window: RunWindow):
     return case, records
 
 
+def audit_policy_answers(dataset: PolicyEvaluationSet, answers: dict[str, PolicyAnswer]) -> list[dict]:
+    """Reject impossible oracle requirements before spending provider calls.
+
+    This checks reachability, not whether a domain interpretation is correct.
+    It never changes frozen answers or credits a failed quality result.
+    """
+    from sentinelai.adaptive_investigation import _scope
+
+    corpus = load_corpus()
+    issues = []
+    for item in dataset.cases:
+        case, records = prepare_policy_case(item, dataset.window)
+        target, _, snapshots, histories = _scope(case, records, item.context)
+        reachable = (set(snapshots) | set(histories)) - set(item.context.unavailable_ids)
+        missing = sorted(set(answers[item.id].required_artifact_ids) - reachable)
+        if target is None or missing:
+            issues.append({"case_id": item.id, "reason": "unreachable_required_evidence", "artifact_ids": missing})
+        guidance = {passage.id for passage in corpus.passages if passage.release == item.release}
+        invalid = sorted(set(answers[item.id].acceptable_guidance_ids) - guidance)
+        if invalid:
+            issues.append({"case_id": item.id, "reason": "invalid_release_guidance", "guidance_ids": invalid})
+    return issues
+
+
 def _score(result, answer: PolicyAnswer, latency_ms: float) -> dict:
     abstained = result.outcome in {"insufficient_evidence", "conflicting_evidence"}
     reads = sum(step.name.startswith("read_") or step.name == "search_guidance" for step in result.steps)
@@ -130,7 +154,7 @@ def policy_quality_passed(report: dict) -> bool:
                 score[key] for key in ("outcome_correct", "required_evidence_covered", "guidance_supported", "abstention_correct")
             ):
                 return False
-    return report["blocked_reason"] is None and bool(report["cases"])
+    return report["blocked_reason"] is None and not report.get("oracle_issues") and bool(report["cases"])
 
 
 def evaluate_policy(
@@ -150,7 +174,8 @@ def evaluate_policy(
     if journal_directory is not None:
         journal_directory = Path(journal_directory)
         journal_directory.mkdir(mode=0o700)
-    blocked_reason = None
+    oracle_issues = audit_policy_answers(dataset, answers)
+    blocked_reason = "invalid_evaluation_oracle" if oracle_issues else None
     rows = []
     blockers = {
         "aws_credentials_unavailable", "aws_credentials_rejected", "aws_credentials_expired",
@@ -184,6 +209,7 @@ def evaluate_policy(
         "schema_version": "1", "suite": suite, "execution": execution, "provenance": "agent-authored synthetic; not human-reviewed",
         "dataset_sha256": hashes[0], "answer_key_sha256": hashes[1],
         "model": model.model_name, "compare_fixed": compare_fixed, "blocked_reason": blocked_reason,
+        "oracle_issues": oracle_issues,
         "total": len(rows), "adaptive": _summary(rows, "adaptive"), "fixed": _summary(rows, "fixed"), "cases": rows,
     }
     report["quality_passed"] = policy_quality_passed(report)

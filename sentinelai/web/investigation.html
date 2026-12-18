@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Replay a synthetic SentinelAI investigation, inspect its cited evidence, and review the validated next check.">
+  <meta name="description" content="Replay a synthetic SentinelAI investigation, inspect its cited evidence, and review a recorded handoff or safe stop.">
   <title>Investigation replay · SentinelAI</title>
   <link rel="stylesheet" href="/assets/investigation.css">
   <script defer src="/assets/investigation.js"></script>
@@ -21,7 +21,7 @@
     <section class="intro" aria-labelledby="page-title">
       <p class="eyebrow">Evidence, one step at a time</p>
       <h1 id="page-title">Inside an investigation.</h1>
-      <p class="intro-copy">Follow the tools, inspect the sources, and see how the recorded evidence supports a bounded next check.</p>
+      <p class="intro-copy">Follow the tools, inspect the sources, and review the recorded handoff or safe stop.</p>
       <p class="recording-banner"><span class="recording-dot" aria-hidden="true"></span>Recorded synthetic investigation — no live AI calls</p>
       <p id="recording-provenance" class="provenance">Loading recording provenance…</p>
       <details class="recording-details" id="recording-details" hidden>
@@ -45,7 +45,7 @@
       <aside class="timeline-panel" aria-labelledby="timeline-heading">
         <div class="timeline-heading"><h2 id="timeline-heading">Investigation path</h2><span id="stage-count" class="small-copy"></span></div>
         <ol id="tool-timeline" class="timeline"></ol>
-        <p class="timeline-note">Recorded tool outputs and validated conclusions. Step controls only move through this recording.</p>
+        <p class="timeline-note">Recorded tool outputs, final handoffs, and safe stops. Step controls only move through this recording.</p>
       </aside>
 
       <div class="replay-main">
@@ -78,12 +78,12 @@
         </section>
 
         <section class="review-panel" aria-labelledby="review-heading">
-          <div class="review-intro"><p class="eyebrow">Your review</p><h2 id="review-heading">Would this handoff help?</h2><p class="small-copy">After the final step, record your own assessment. Feedback downloads to your device; it is never sent from this page. No human review is assumed.</p></div>
+          <div class="review-intro"><p class="eyebrow">Your review</p><h2 id="review-heading">Would this result help?</h2><p class="small-copy">After the final step, record your own assessment. Feedback downloads to your device; it is never sent from this page. No human review is assumed.</p></div>
           <form id="replay-review-form" autocomplete="off">
             <fieldset id="review-fields" disabled>
               <legend class="visually-hidden">Review this recorded investigation</legend>
               <div class="review-grid">
-                <div class="field"><label for="review-rating">Your assessment</label><select id="review-rating" required><option value="">Choose an assessment</option><option value="understandable">Understandable</option><option value="useful">Useful for my next check</option><option value="edit">Needs an edit</option><option value="reject">Reject this handoff</option></select></div>
+                <div class="field"><label for="review-rating">Your assessment</label><select id="review-rating" required><option value="">Choose an assessment</option><option value="understandable">Understandable</option><option value="useful">Useful for my next check</option><option value="edit">Needs an edit</option><option value="reject">Reject this result</option></select></div>
                 <div class="field"><label for="review-seconds">Time spent reviewing <span class="optional">(optional)</span></label><div class="seconds-input"><input id="review-seconds" type="number" min="0" step="any" inputmode="decimal" placeholder="Seconds"><span aria-hidden="true">seconds</span></div></div>
               </div>
               <div class="field"><label for="review-note">Note <span class="optional">(optional, up to 1,000 characters)</span></label><textarea id="review-note" rows="3" maxlength="1000" placeholder="What helped, or what would you change?"></textarea></div>

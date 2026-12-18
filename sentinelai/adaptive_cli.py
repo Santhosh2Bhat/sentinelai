@@ -99,6 +99,10 @@ def execute(args) -> int:
                           f"evidence {row['evidence_covered']}/{row['evaluated']} · reads {row['reads']} · "
                           f"model calls {row['model_calls']} · input/output tokens {row['input_tokens']}/{row['output_tokens']}")
             print("Quality gate:", "PASS" if report["quality_passed"] else "FAIL")
+            if report["blocked_reason"] is not None:
+                print("Blocked:", report["blocked_reason"])
+                for issue in report.get("oracle_issues", ()):
+                    print(f"  {issue['case_id']}: {issue['reason']}")
         return 0 if report["blocked_reason"] is None and (report["quality_passed"] or not args.require_quality) else 1
 
     from sentinelai.adaptive_investigation import adaptive_fingerprint, run_adaptive_investigation

@@ -18,7 +18,7 @@ from sentinelai.checklist import CaseResult
 from sentinelai.guidance import CHECKS_BY_PASSAGE, RELEASE_PATTERN, GuidanceCorpus, search_guidance
 from sentinelai.investigation import InvestigationModel
 from sentinelai.policy_context import DeploymentHistory, PolicyContext, PolicySnapshot
-from sentinelai.records import Evidence, InputError
+from sentinelai.records import Evidence, InputError, decode_json
 from sentinelai.triage import INLINE_RESULTS, SnortResult, connection_key, normalize_label
 
 
@@ -199,6 +199,40 @@ def _overlap(left: PolicySnapshot, right: PolicySnapshot) -> bool:
             (right.valid_until is None or left.valid_from < right.valid_until))
 
 
+def _supports_deployment_change(snapshots, histories, timestamp) -> bool:
+    return any(
+        snapshot.valid_from > timestamp and snapshot.captured_at > timestamp and
+        _active(history, timestamp) is not None and _active(history, timestamp) != snapshot.revision and
+        any(_in_window(prior, timestamp) and prior.revision == _active(history, timestamp)
+            for prior in snapshots) and
+        _active(history, snapshot.valid_from) == snapshot.revision and
+        any(timestamp < entry.effective_from <= snapshot.valid_from and entry.revision == snapshot.revision
+            for entry in history.entries)
+        for snapshot in snapshots for history in histories
+    )
+
+
+def _restore_read_calls(state: AdaptiveState) -> None:
+    """Restore only normalized read requests into the next model input."""
+    restored = []
+    try:
+        for raw in state.seen_calls:
+            if len(raw) > 4096:
+                raise ValueError
+            action = Action.model_validate(decode_json(raw))
+            if action.name == "finish":
+                raise ValueError
+            canonical = json.dumps(action.model_dump(), sort_keys=True, separators=(",", ":"))
+            if canonical in restored:
+                raise ValueError
+            restored.append(canonical)
+        if len(restored) != state.reads:
+            raise ValueError
+    except (ValueError, TypeError, RecursionError):
+        raise InputError("The saved investigation read history is invalid") from None
+    state.seen_calls = restored
+
+
 def _validate_saved_observations(observations, target, events, snapshots, histories, context, corpus, release):
     """A saved tool response must still be the exact permitted source projection."""
     if target is not None and (
@@ -303,14 +337,18 @@ def verify_handoff(
     # Also reject incompatible histories at any shared deployment time, including after the event.
     times = {entry.effective_from for history in observed_histories for entry in history.entries}
     conflicting |= any(len({_active(history, time) for history in observed_histories} - {None}) > 1 for time in times)
-    if draft.outcome == "conflicting_evidence":
-        if not conflicting or not set(seen_snapshots | seen_histories).issubset(draft.artifact_ids):
+    if conflicting:
+        if draft.outcome != "conflicting_evidence" or not set(seen_snapshots | seen_histories).issubset(draft.artifact_ids):
             raise InputError("A conflicting-evidence claim requires the observed conflicting sources")
         return draft
+    if draft.outcome == "conflicting_evidence":
+        raise InputError("The observed sources do not establish conflicting evidence")
     if draft.outcome == "insufficient_evidence":
         return draft
-    if conflicting:
-        raise InputError("Conflicting evidence cannot support a resolved policy interpretation")
+    if draft.outcome != "deployment_changed_after_event" and _supports_deployment_change(
+        observed_snapshots, observed_histories, timestamp,
+    ):
+        raise InputError("An observed deployment change takes precedence over an event-time consistency or conflict finding")
     policy_guidance = {ref for ref in draft.guidance_ids
                        if "verify_inspection_mode" in CHECKS_BY_PASSAGE.get(ref, ())}
     if not policy_guidance:
@@ -321,17 +359,7 @@ def verify_handoff(
         raise InputError("Policy interpretation requires policy and deployment evidence")
 
     if draft.outcome == "deployment_changed_after_event":
-        changed = any(
-            snapshot.valid_from > timestamp and snapshot.captured_at > timestamp and
-            _active(history, timestamp) is not None and _active(history, timestamp) != snapshot.revision and
-            any(_in_window(prior, timestamp) and prior.revision == _active(history, timestamp)
-                for prior in cited_snapshots) and
-            _active(history, snapshot.valid_from) == snapshot.revision and
-            any(timestamp < entry.effective_from <= snapshot.valid_from and entry.revision == snapshot.revision
-                for entry in history.entries)
-            for snapshot in cited_snapshots for history in cited_histories
-        )
-        if not changed:
+        if not _supports_deployment_change(cited_snapshots, cited_histories, timestamp):
             raise InputError("A deployment change requires cited event-time and later policies with matching history")
         return draft
 
@@ -459,7 +487,14 @@ def run_adaptive_investigation(
     except ValidationError:
         raise InputError("The saved investigation state is invalid") from None
     if loaded:
+        _restore_read_calls(state)
         _validate_saved_observations(state.observations, target, events, snapshots, histories, context, corpus, release)
+        if state.final_handoff is not None:
+            if state.pending_action is not None or state.terminal_reason is not None:
+                raise InputError("The saved investigation completion is invalid")
+            state.final_handoff = verify_handoff(
+                state.final_handoff, case, records, context, state.observations, corpus, release,
+            )
 
     def save():
         if journal is not None:

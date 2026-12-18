@@ -4,7 +4,7 @@ SentinelAI checks Cisco Secure Firewall Threat Defense (FTD) events against expe
 
 The original rules and bounded LangGraph workflow remain available as baselines. The new policy investigator uses an explicit Python state loop with at most five model calls and four evidence reads. [Adaptive investigation and recovery](#investigate-deployed-policy-with-adaptive-tool-reads) · [Architecture](docs/sentinelai/ARCHITECTURE.md)
 
-[Public synthetic demo](https://santhosh2bhat.github.io/sentinelai/) · [Source repository](https://github.com/Santhosh2Bhat/sentinelai) · [Release history](https://github.com/Santhosh2Bhat/sentinelai/releases) · [Historical container and CI run](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264)
+[Public synthetic demo](https://santhosh2bhat.github.io/sentinelai/) · [AI investigation replay](https://santhosh2bhat.github.io/sentinelai/investigation.html) · [Source repository](https://github.com/Santhosh2Bhat/sentinelai) · [Release history](https://github.com/Santhosh2Bhat/sentinelai/releases) · [Historical container and CI run](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264)
 
 ## Run Phase 1 locally
 
@@ -130,11 +130,14 @@ The [Publish SentinelAI demo workflow](.github/workflows/pages.yml) builds and c
 python3 -m pip install -r requirements-dev.txt
 python3 -m unittest discover -s tests
 python3 -m sentinelai eval
+python3 -m sentinelai eval-policy --suite dev --require-quality
 ```
+
+Latest local validation passed 205 tests and all prior offline gates. The new development reference evaluation passed 4/4 cases for both strategies. It reports `offline_reference`, so this is contract/regression evidence rather than a live-model quality pass.
 
 ## Continuous integration
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, and manual dispatch. It runs the tests, triage and guidance evaluations, and both investigation suites, builds the Docker image, and checks health, dashboard assets, the normalized sample checklist, and the native syslog example. Every rules finding, evidence check, next check, and guidance case must pass. A separate step changes one next-check return value in a temporary package copy: the evaluator must fail at 7/8 next checks while findings and evidence remain 8/8, then pass at 8/8 after restoration. The workflow uses synthetic evidence and needs no AWS credentials.
+The [GitHub Actions workflow](.github/workflows/ci.yml) runs on pull requests, pushes to `main`, and manual dispatch. It runs the tests, triage and guidance evaluations, and both investigation suites, builds the Docker image, and checks health, dashboard assets, the normalized sample checklist, and the native syslog example. Every rules finding, evidence check, next check, and guidance case must pass. A separate step changes one next-check return value in a temporary package copy: the evaluator must fail at 7/8 next checks while findings and evidence remain 8/8, then pass at 8/8 after restoration. The workflow uses synthetic evidence and needs no AWS credentials. Policy checks include the development reference gate and tests asserting the known invalid-oracle block; they do not claim a strict held-out pass. The original v0.1 hosted CI passed 105 tests; the 205-test result above is local. [Current hosted CI status](https://github.com/Santhosh2Bhat/sentinelai/actions/workflows/ci.yml)
 
 ## Project guides
 
@@ -182,7 +185,7 @@ The latest comparison uses the cached pinned MiniLM model and the unchanged synt
 
 ## Investigate deployed policy with adaptive tool reads
 
-The adaptive policy investigator is the v0.2.0 development workflow. A selected normalized event is loaded before the model starts. The model sees a catalog of artifact IDs, kinds, and revision identifiers; policy values appear only after a read. After each result, it chooses the next policy snapshot, deployment history, release-filtered guidance search, or finish action. The application supplies no precomputed route.
+The adaptive policy investigator is experimental in the v0.2.0 preview. The fixed collector is the current measured policy baseline: select `--strategy fixed` with a fresh journal to use it. Both remain subject to evidence checks and analyst review; the live results below establish no adaptive advantage. A selected normalized event is loaded before the model starts. The model sees a catalog of artifact IDs, kinds, and revision identifiers; policy values appear only after a read. After each result, it chooses the next policy snapshot, deployment history, release-filtered guidance search, or finish action. The application supplies no precomputed route.
 
 ```bash
 python3 -m pip install -r requirements-agent.txt
@@ -225,9 +228,26 @@ python3 -m sentinelai eval-policy --suite dev --bedrock --require-quality \
 
 Without `--bedrock`, the evaluator uses the observable-only `ReferencePolicyModel` and reports `execution: offline_reference`. That mode checks contracts and scoring locally; it supplies no LLM-quality evidence. The live comparison gives both strategies the same event, artifact sources, guidance, verifier, and four-read budget. The fixed collector reads the available artifacts and guidance within that budget, then makes one drafting call. The adaptive loop chooses each read from earlier observations and can spend up to five model calls. Report supported outcomes, evidence coverage, abstentions, fallbacks, reads, latency, usage coverage, and tokens for both paths; a fixed collector may perform better.
 
-The new frozen dataset contains four development and six held-out synthetic cases with separate answer keys. It was agent-authored and reviewed by its author before implementation validation; it has no independent human review. Use `--suite holdout` only after development validation and an implementation freeze. Add `--adaptive-only` to omit the paired collector, or a new `--run-directory` to retain fresh journals. `--require-quality` fails the selected execution when outcome, evidence, or abstention checks fail; an offline reference pass is still an offline result. [Provenance, hashes, and validation status](docs/sentinelai/PLAN.md#release-evidence-and-remaining-validation)
+The new frozen dataset contains four development and six held-out synthetic cases with separate answer keys. It was agent-authored and reviewed by its author before implementation validation; it has no independent human review. The first held-out run followed two development measurements and an implementation freeze. The paired strict development gate had failed in both measurements; that failure is retained rather than treated as a pass. The held-out set is now exposed diagnostic material, not a fresh holdout for later changes. Add `--adaptive-only` to omit the paired collector, or a new `--run-directory` to retain fresh journals. `--require-quality` fails the selected execution when outcome, evidence, or abstention checks fail; an offline reference pass is still an offline result. [Provenance, hashes, and validation status](docs/sentinelai/PLAN.md#release-evidence-and-remaining-validation)
 
-The replay page identifies its recording source. A recording marked `offline_reference` demonstrates the local controller; only a captured Bedrock execution supplies real-model trace evidence. Playback itself makes no inference requests. Human usefulness remains unmeasured until an owner self-test or external analyst session is actually recorded.
+### Measured policy results
+
+All three saved live comparisons used `global.anthropic.claude-opus-5-5`. Every paired `--require-quality` run failed. Full quality requires the expected outcome, required evidence, guidance and abstention checks, and a result that did not fall back. The latest development and first held-out captures use [frozen source A, `0ccb2fb`](https://github.com/Santhosh2Bhat/sentinelai/tree/0ccb2fbd38969e3f6f1b8b72a04139c9512b48d9); the first development measurement precedes that freeze.
+
+| Run | Strategy | Outcome matches | Full quality | Fallbacks | Reads | Model calls | Input / output tokens | Median case latency |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| First development | Fixed | 4/4 | 3/4 | 0 | 13 | 4 | 8,239 / 2,378 | 6,342.8 ms |
+| First development | Adaptive | 4/4 | 4/4 | 0 | 12 | 16 | 33,445 / 3,793 | 11,048.0 ms |
+| Latest development | Fixed | 4/4 | 4/4 | 0 | 13 | 4 | 8,471 / 2,633 | 7,452.0 ms |
+| Latest development | Adaptive | 3/4 | 3/4 | 1 | 10 | 14 | 29,441 / 2,812 | 10,396.5 ms |
+| First held-out | Fixed | 4/6 | 4/6 | 1 | 21 | 6 | 12,876 / 2,869 | 4,051.0 ms |
+| First held-out | Adaptive | 4/6 | 3/6 | 2 | 13 | 19 | 39,833 / 3,446 | 9,165.4 ms |
+
+All 63 model attempts reported token usage. The first development run failed because the fixed handoff added guidance to an evidence-insufficiency result. The latest run corrected that behavior, but adaptive selection fell back after an invalid tool call. On the first held-out run, adaptive selection had two invalid-tool fallbacks; fixed collection had one rejected handoff with observation IDs supplied as event citations. Both paths also disagreed with the frozen key on a case whose required evidence included an inaccessible, wrong-SID artifact. The revision-mismatch interpretation is ambiguous across that case’s label and the engine contract. The original labels, scores, and failed gate are unchanged. Current `eval-policy --suite holdout` stops at the oracle preflight with `blocked_reason: invalid_evaluation_oracle` and issue `c056 / unreachable_required_evidence / p001`, making zero model calls. CI checks that known block; it does not claim a strict held-out quality pass. [Scoring details and oracle defect](docs/sentinelai/PLAN.md#first-held-out-oracle-disagreement)
+
+The fixed collector matched more complete quality checks in the latest development and first held-out runs, with fewer calls and lower median latency. Adaptive read totals include early failures; lower read counts do not establish more efficient successful investigations. Later general state and claim hardening uses independently handcrafted unit tests. These source-A captures supply no live-quality pass for a later release head.
+
+The v0.2.0 preview replay includes all four latest-development cases, including the adaptive failure, with source-A provenance. It distinguishes a fallback safe stop from a completed abstention supported by evidence. Offline reference evaluation demonstrates only local contracts; only a captured Bedrock execution supplies real-model evidence. Playback itself makes no inference requests. Visual browser verification, the owner self-test, and an external analyst pilot remain pending; no human feedback or analyst benefit has been recorded.
 
 ## Investigate a case with Claude on AWS Bedrock
 

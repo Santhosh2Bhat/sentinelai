@@ -20,6 +20,16 @@ const OUTCOME_LABELS = new Map([
   ["insufficient_evidence", "More evidence is needed"],
   ["conflicting_evidence", "The exports contain conflicting evidence"],
 ]);
+const REASON_LABELS = new Map([
+  ["invalid_tool_call", "Invalid model tool response"],
+  ["invalid_handoff", "Handoff failed evidence checks"],
+  ["repeated_tool_call", "Repeated tool request"],
+  ["model_call_budget", "Model request limit reached"],
+  ["read_budget", "Evidence read limit reached"],
+  ["model_unavailable", "Model unavailable"],
+  ["verified_handoff", "Evidence checks passed"],
+  ["validated", "Evidence checks passed"],
+]);
 const replayState = { bundle: null, selected: 0, stage: 0, stages: [], recordingHash: null };
 
 function byId(id) { return document.getElementById(id); }
@@ -40,6 +50,8 @@ function humanize(value) {
   const words = text(value, "Unknown").replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+function reasonLabel(result) { return REASON_LABELS.get(result.reason) ?? "Investigation stopped"; }
+function completionLabel(result) { return result.mode === "fallback" ? "Safe stop · no AI finding accepted" : "Completed · evidence checks passed"; }
 function requireText(value, max = 512) {
   if (typeof value !== "string" || !value.length || value.length > max) throw new Error("Invalid recording text");
 }
@@ -117,7 +129,7 @@ function buildStages(result) {
     }
     return { observation, index, step, modelStep, final: false, title: OBSERVATION_LABELS.get(observation.name) };
   });
-  stages.push({ final: true, title: "Validated handoff", index: result.observations.length });
+  stages.push({ final: true, title: result.mode === "fallback" ? "Safe stop" : "Validated handoff", index: result.observations.length });
   return stages;
 }
 
@@ -246,12 +258,15 @@ function renderSources(result, visibleCount) {
 }
 
 function renderFinal(result, container) {
+  const fallback = result.mode === "fallback";
   const outcome = node("div", "outcome-box");
-  outcome.append(node("p", "outcome-label", OUTCOME_LABELS.get(result.outcome)));
+  outcome.append(node("p", "outcome-label", fallback ? "Safe stop: no AI finding accepted" : OUTCOME_LABELS.get(result.outcome)));
+  if (fallback) outcome.append(node("p", "small-copy", `Recorded outcome: ${OUTCOME_LABELS.get(result.outcome)}.`));
   const check = node("div", "next-check");
-  check.append(node("h3", "", "Approved next check"), node("p", "", result.next_check), node("p", "small-copy", "Application-validated recommendation. A person still decides whether to act."));
+  check.append(node("h3", "", fallback ? "Next evidence check" : "Approved next check"), node("p", "", result.next_check), node("p", "small-copy", fallback ? "Application-provided evidence collection guidance. A person still decides whether to act." : "Application-validated recommendation. A person still decides whether to act."));
   outcome.append(check);
-  container.append(outcome, citationButtons([...result.event_ids, ...result.artifact_ids, ...result.guidance_ids], result), node("p", "outcome-reason", `${humanize(result.mode)} result · ${humanize(result.reason)}. This is not a confirmed root cause.`));
+  const reason = fallback ? `Stop reason: ${reasonLabel(result)}. No AI finding was accepted.` : `${humanize(result.mode)} result · ${reasonLabel(result)}. This is not a confirmed root cause.`;
+  container.append(outcome, citationButtons([...result.event_ids, ...result.artifact_ids, ...result.guidance_ids], result), node("p", "outcome-reason", reason));
 }
 
 function renderObservation(stage, result, container) {
@@ -281,7 +296,7 @@ function renderTimeline() {
     button.type = "button";
     if (index === replayState.stage) button.setAttribute("aria-current", "step");
     const copy = node("span", "timeline-copy");
-    let subtitle = "Validated output";
+    let subtitle = replayState.bundle.cases[replayState.selected].result.mode === "fallback" ? "No AI finding accepted" : "Validated output";
     if (!stage.final) subtitle = stage.step ? `${humanize(stage.observation.status)} · ${duration(stage.step.elapsed_ms)}` : "Preloaded context";
     copy.append(node("span", "timeline-title", stage.title), node("span", "timeline-subtitle", subtitle));
     button.append(node("span", "timeline-number", String(index + 1).padStart(2, "0")), copy);
@@ -298,9 +313,9 @@ function renderStage() {
   byId("stage-label").textContent = `Step ${replayState.stage + 1} of ${replayState.stages.length}`;
   byId("stage-count").textContent = `${replayState.stages.length} steps`;
   byId("replay-heading").textContent = stage.title;
-  byId("stage-description").textContent = final ? "The application checked this bounded conclusion against the sources observed in the recorded run." : OBSERVATION_DESCRIPTIONS.get(stage.observation.name);
+  byId("stage-description").textContent = final ? (result.mode === "fallback" ? "The recorded run stopped safely without accepting an AI finding. The next check is application-provided evidence collection guidance." : "The application checked this bounded conclusion against the sources observed in the recorded run.") : OBSERVATION_DESCRIPTIONS.get(stage.observation.name);
   const status = final ? (result.mode === "fallback" ? "fallback" : "validated") : stage.observation.status;
-  byId("stage-status").textContent = humanize(status);
+  byId("stage-status").textContent = status === "fallback" ? "Safe stop" : humanize(status);
   byId("stage-status").dataset.status = status;
   const content = byId("stage-content");
   content.replaceChildren();
@@ -311,7 +326,7 @@ function renderStage() {
   byId("previous-stage").disabled = replayState.stage === 0;
   byId("restart-replay").disabled = replayState.stage === 0;
   byId("next-stage").disabled = final;
-  byId("next-stage").textContent = replayState.stage === replayState.stages.length - 2 ? "View handoff →" : "Next step →";
+  byId("next-stage").textContent = replayState.stage === replayState.stages.length - 2 ? (result.mode === "fallback" ? "View safe stop →" : "View handoff →") : "Next step →";
   byId("stage-announcement").textContent = `Step ${replayState.stage + 1} of ${replayState.stages.length}: ${stage.title}`;
   byId("review-fields").disabled = !final || replayState.recordingHash === null;
   byId("review-status").textContent = !final ? "Review is available at the final step." : replayState.recordingHash === null ? "A recording fingerprint is required for attributable feedback. Open this page over HTTPS or localhost in a browser with Web Crypto support." : "Choose your own assessment to download feedback. Nothing is uploaded.";
@@ -349,7 +364,10 @@ function renderMetrics(scenario) {
     const reads = value => value.observations.filter(observation => observation.name !== "preloaded_event").length;
     const table = node("div", "table-scroll");
     table.append(dataTable(["Recorded measure", "Adaptive", "Fixed"], [
+      ["Execution mode", humanize(result.mode), humanize(fixed.mode)],
+      ["Completion", completionLabel(result), completionLabel(fixed)],
       ["Outcome", OUTCOME_LABELS.get(result.outcome), OUTCOME_LABELS.get(fixed.outcome)],
+      ["Reason", reasonLabel(result), reasonLabel(fixed)],
       ["Model", result.model, fixed.model],
       ["Model requests", result.usage.model_calls, fixed.usage.model_calls],
       ["Tool observations", reads(result), reads(fixed)],
@@ -412,7 +430,7 @@ function buildFeedback(bundle, scenario, recordingHash, review, reviewedAt) {
 function downloadReview(event) {
   event.preventDefault();
   try {
-    if (!replayState.bundle || !replayState.stages[replayState.stage].final) throw new Error("Finish the replay before reviewing the handoff.");
+    if (!replayState.bundle || !replayState.stages[replayState.stage].final) throw new Error("Finish the replay before reviewing the result.");
     const feedback = buildFeedback(replayState.bundle, replayState.bundle.cases[replayState.selected], replayState.recordingHash, { rating: byId("review-rating").value, seconds: byId("review-seconds").value, note: byId("review-note").value }, new Date().toISOString());
     const file = new Blob([JSON.stringify(feedback, null, 2) + "\n"], { type: "application/json" });
     const url = URL.createObjectURL(file);

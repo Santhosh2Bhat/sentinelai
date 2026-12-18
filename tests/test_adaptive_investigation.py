@@ -3,11 +3,13 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from pydantic import ValidationError
 
 from sentinelai.adaptive_investigation import (
-    AdaptiveHandoff, adaptive_fingerprint, run_adaptive_investigation, verify_handoff,
+    AdaptiveHandoff, AdaptiveState, adaptive_fingerprint, run_adaptive_investigation, verify_handoff,
 )
 from sentinelai.bedrock_model import ModelError, TokenUsage
 from sentinelai.checklist import Checklist, ChecklistCase, RunWindow, run_checklist
@@ -81,6 +83,26 @@ def reads():
             call("read_deployment_history", artifact_id="d001"), call("search_guidance", query=QUERY)]
 
 
+def saved_session(state):
+    return SimpleNamespace(
+        load_state=Mock(return_value=deepcopy(state)), save_state=Mock(),
+        before_model=Mock(), after_model=Mock(), finish=Mock(),
+    )
+
+
+def state_from_result(result, *, final_handoff=None, observation_count=None):
+    observations = list(result.observations[:observation_count])
+    read_count = max(0, len(observations) - 1)
+    steps = list(result.steps if observation_count is None else result.steps[:2 * read_count])
+    seen_calls = [json.dumps(step.request.model_dump(), sort_keys=True, separators=(",", ":"))
+                  for step in steps if step.request is not None and step.request.name != "finish"]
+    return AdaptiveState(
+        run_id=result.run_id, observations=observations, steps=steps,
+        model_calls=result.usage.model_calls if observation_count is None else read_count,
+        reads=read_count, seen_calls=seen_calls, final_handoff=final_handoff,
+    ).model_dump(mode="json")
+
+
 class AdaptiveInvestigationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -143,6 +165,30 @@ class AdaptiveInvestigationTests(unittest.TestCase):
         self.assertEqual((result.mode, result.outcome), ("adaptive", "deployment_changed_after_event"))
         self.assertEqual(result.usage.model_calls, 5)
         self.assertEqual([tool["function"]["name"] for tool in model.calls[-1][1]], ["finish"])
+
+    def test_observed_deployment_change_takes_precedence_over_weaker_resolved_outcomes(self):
+        for mode, weaker in (("detection", "detection_mode_consistent"), ("prevention", "event_policy_conflict")):
+            with self.subTest(mode=mode):
+                responses = [*reads()[:2], call("read_policy_snapshot", artifact_id="p002"), reads()[2]]
+                result = self.run_case(Model(*responses, finish(weaker)), mode=mode, second=True)
+                self.assertEqual((result.mode, result.reason), ("fallback", "invalid_handoff"))
+                supported = self.run_case(Model(*responses, finish("deployment_changed_after_event", ("p001", "p002", "d001"))), mode=mode, second=True)
+                self.assertEqual((supported.mode, supported.outcome), ("adaptive", "deployment_changed_after_event"))
+
+    def test_conflicting_sources_take_precedence_over_matching_later_deployment(self):
+        case, records, context = setup_case(second=True)
+        context = context.model_copy(update={"snapshots": (
+            context.snapshots[0].model_copy(update={"valid_until": None}), context.snapshots[1],
+        )})
+        for outcome in ("deployment_changed_after_event", "insufficient_evidence", "conflicting_evidence"):
+            with self.subTest(outcome=outcome):
+                responses = [*reads()[:2], call("read_policy_snapshot", artifact_id="p002"), reads()[2],
+                             finish(outcome, ("p001", "p002", "d001"), () if outcome != "deployment_changed_after_event" else (GUIDE,))]
+                result = run_adaptive_investigation(case, records, self.corpus, "7.7", Model(*responses), context)
+                if outcome == "conflicting_evidence":
+                    self.assertEqual((result.mode, result.outcome), ("adaptive", "conflicting_evidence"))
+                else:
+                    self.assertEqual((result.mode, result.reason), ("fallback", "invalid_handoff"))
 
     def test_deployment_change_requires_both_event_time_and_later_policy_citations(self):
         for artifacts in (("p001", "d001"), ("p002", "d001")):
@@ -339,6 +385,84 @@ class AdaptiveInvestigationTests(unittest.TestCase):
         self.assertEqual(len(continuation.calls), 3)
         self.assertEqual(result.usage.model_calls, 4)
         self.assertEqual(journal.before, 4)
+
+    def test_saved_read_history_rejects_nonread_or_untrusted_json_before_model_input(self):
+        successful = self.run_case(Model(*reads(), finish()))
+        base = state_from_result(successful, observation_count=2)
+        invalid = (
+            "not JSON",
+            json.dumps({"private_marker": "SAVED_HISTORY_CANARY"}),
+            json.dumps({"name": "read_policy_snapshot", "arguments": {"artifact_id": "p001"}, "private": "SAVED_HISTORY_CANARY"}),
+            json.dumps({"name": "search_guidance", "arguments": {"query": "approved query", "private": "SAVED_HISTORY_CANARY"}}),
+            json.dumps(finish("insufficient_evidence", (), ())["tool_calls"][0]["function"]),
+            '{"name":"read_policy_snapshot","name":"read_deployment_history","arguments":{"artifact_id":"d001"}}',
+        )
+        for value in invalid:
+            with self.subTest(value=value):
+                state = deepcopy(base)
+                state["seen_calls"] = [value]
+                session = saved_session(state)
+                model = Model(finish("insufficient_evidence", (), ()))
+                with self.assertRaises(InputError) as caught:
+                    self.run_case(model, journal=session)
+                self.assertEqual(model.calls, [])
+                session.before_model.assert_not_called()
+                session.finish.assert_not_called()
+                self.assertNotIn("SAVED_HISTORY_CANARY", str(caught.exception))
+
+    def test_valid_saved_read_history_is_normalized_before_model_input(self):
+        successful = self.run_case(Model(*reads(), finish()))
+        state = state_from_result(successful, observation_count=2)
+        state["seen_calls"] = [' { "arguments" : { "artifact_id" : "p001" }, "name" : "read_policy_snapshot" } ']
+        session = saved_session(state)
+        model = Model(*reads()[1:], finish())
+
+        result = self.run_case(model, journal=session)
+
+        self.assertEqual(result.mode, "adaptive")
+        first_input = json.loads(model.calls[0][0][-1]["content"])
+        self.assertEqual(first_input["attempted_reads"], [{"name": "read_policy_snapshot", "arguments": {"artifact_id": "p001"}}])
+        stored = session.before_model.call_args_list[0].args[0]
+        self.assertEqual(stored["seen_calls"], ['{"arguments":{"artifact_id":"p001"},"name":"read_policy_snapshot"}'])
+
+    def test_saved_final_handoff_is_reverified_without_model_calls(self):
+        successful = self.run_case(Model(*reads(), finish()))
+        valid = AdaptiveHandoff.model_validate(finish()["tool_calls"][0]["function"]["arguments"])
+        state = state_from_result(successful, final_handoff=valid)
+        session = saved_session(state)
+        model = Model()
+
+        result = self.run_case(model, journal=session)
+
+        self.assertEqual((result.outcome, result.run_id), (successful.outcome, successful.run_id))
+        self.assertEqual(model.calls, [])
+        session.finish.assert_called_once()
+        for forged in (
+            {**valid.model_dump(mode="json"), "outcome": "event_policy_conflict"},
+            {**valid.model_dump(mode="json"), "artifact_ids": ["p999"]},
+        ):
+            with self.subTest(forged=forged):
+                invalid = {**state, "final_handoff": forged}
+                session = saved_session(invalid)
+                with self.assertRaises(InputError):
+                    self.run_case(Model(), journal=session)
+                session.before_model.assert_not_called()
+                session.finish.assert_not_called()
+
+    def test_saved_final_handoff_cannot_downgrade_an_observed_deployment_change(self):
+        changed = finish("deployment_changed_after_event", ("p001", "p002", "d001"))
+        responses = [*reads()[:2], call("read_policy_snapshot", artifact_id="p002"), reads()[2], changed]
+        successful = self.run_case(Model(*responses), second=True)
+        valid = AdaptiveHandoff.model_validate(changed["tool_calls"][0]["function"]["arguments"])
+        state = state_from_result(successful, final_handoff=valid)
+        accepted = self.run_case(Model(), second=True, journal=saved_session(state))
+        self.assertEqual(accepted.outcome, "deployment_changed_after_event")
+        state["final_handoff"] = finish()["tool_calls"][0]["function"]["arguments"]
+        session = saved_session(state)
+        with self.assertRaises(InputError):
+            self.run_case(Model(), second=True, journal=session)
+        session.before_model.assert_not_called()
+        session.finish.assert_not_called()
 
     def test_verifier_rejects_forged_observation_data(self):
         case, records, context = setup_case()

@@ -1,8 +1,1364 @@
 {
   "schema_version": "1",
   "provenance": "synthetic",
-  "recording_kind": "pending",
-  "recorded_at_utc": null,
-  "source_commit": "pending",
-  "cases": []
+  "recording_kind": "bedrock",
+  "recorded_at_utc": "2026-12-18T18:43:48.028839+00:00",
+  "source_commit": "0ccb2fbd38969e3f6f1b8b72a04139c9512b48d9",
+  "cases": [
+    {
+      "id": "c047",
+      "title": "Detection mode",
+      "question": "Does the policy deployed at the event time explain the hypothetical Snort action?",
+      "result": {
+        "schema_version": "1",
+        "mode": "adaptive",
+        "outcome": "detection_mode_consistent",
+        "next_check": "Confirm that detection mode was intended for this test before changing enforcement.",
+        "event_ids": [
+          "r001"
+        ],
+        "artifact_ids": [
+          "p001",
+          "d001"
+        ],
+        "guidance_ids": [
+          "fmc-77-inspection-mode"
+        ],
+        "observations": [
+          {
+            "id": "o001",
+            "name": "preloaded_event",
+            "status": "ok",
+            "refs": [
+              "r001"
+            ],
+            "data": {
+              "record_id": "r001",
+              "event_type": "intrusion",
+              "timestamp": "2026-12-18T05:01:00+00:00",
+              "inline_result": "would_block"
+            }
+          },
+          {
+            "id": "o002",
+            "name": "read_deployment_history",
+            "status": "ok",
+            "refs": [
+              "d001"
+            ],
+            "data": {
+              "id": "d001",
+              "entries": [
+                {
+                  "effective_from": "2026-12-18T04:10:00Z",
+                  "revision": "r-8b2"
+                }
+              ]
+            }
+          },
+          {
+            "id": "o003",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p001"
+            ],
+            "data": {
+              "id": "p001",
+              "revision": "r-8b2",
+              "captured_at": "2026-12-18T04:30:00Z",
+              "valid_from": "2026-12-18T04:20:00Z",
+              "valid_until": null,
+              "inspection_mode": "detection",
+              "rule_action": "block"
+            }
+          },
+          {
+            "id": "o004",
+            "name": "search_guidance",
+            "status": "ok",
+            "refs": [
+              "fmc-77-inspection-mode"
+            ],
+            "data": {
+              "release": "7.7",
+              "guidance": [
+                {
+                  "id": "fmc-77-inspection-mode",
+                  "release": "7.7",
+                  "title": "Snort 3 inspection mode and Would Block",
+                  "text": "In Detection mode, a matching Snort 3 Block rule alerts. In Prevention mode, a matching Block rule can block the connection. In FMC 7.7, the Inline Result distinguishes Block from Would Block, and Drop from Would Drop. If enforcement was expected, check the inspection mode and effective rule action deployed on the device at the event time. The reported result alone does not identify which condition caused it.",
+                  "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/snort3/snort3-custom-policies/intrusion-policies/t_editing_snort_3_intrusion_policies.html",
+                  "source_section": "Edit Snort 3 Intrusion Policies and Rule action logging"
+                }
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 2839,
+            "usage": {
+              "input_tokens": 1858,
+              "output_tokens": 81
+            }
+          },
+          {
+            "name": "read_deployment_history",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_deployment_history",
+              "arguments": {
+                "artifact_id": "d001"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 2044,
+            "usage": {
+              "input_tokens": 1975,
+              "output_tokens": 116
+            }
+          },
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p001"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 2634,
+            "usage": {
+              "input_tokens": 2136,
+              "output_tokens": 163
+            }
+          },
+          {
+            "name": "search_guidance",
+            "status": "ok",
+            "elapsed_ms": 1,
+            "request": {
+              "name": "search_guidance",
+              "arguments": {
+                "query": "intrusion policy detection inspection mode would_block inline result 7.7"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 3657,
+            "usage": {
+              "input_tokens": 2539,
+              "output_tokens": 330
+            }
+          },
+          {
+            "name": "finish",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "finish",
+              "arguments": {
+                "outcome": "detection_mode_consistent",
+                "event_ids": [
+                  "r001"
+                ],
+                "artifact_ids": [
+                  "p001",
+                  "d001"
+                ],
+                "guidance_ids": [
+                  "fmc-77-inspection-mode"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "model_calls": 4,
+          "calls_with_usage": 4,
+          "input_tokens": 8508,
+          "output_tokens": 690
+        },
+        "model": "global.anthropic.claude-opus-5-5",
+        "run_id": "09913fd0-0ada-4517-a092-93aa915ca625",
+        "reason": "verified_handoff"
+      },
+      "fixed": {
+        "schema_version": "1",
+        "mode": "fixed",
+        "outcome": "detection_mode_consistent",
+        "next_check": "Confirm that detection mode was intended for this test before changing enforcement.",
+        "event_ids": [
+          "r001"
+        ],
+        "artifact_ids": [
+          "p001",
+          "d001"
+        ],
+        "guidance_ids": [
+          "fmc-77-inspection-mode"
+        ],
+        "observations": [
+          {
+            "id": "o001",
+            "name": "preloaded_event",
+            "status": "ok",
+            "refs": [
+              "r001"
+            ],
+            "data": {
+              "record_id": "r001",
+              "event_type": "intrusion",
+              "timestamp": "2026-12-18T05:01:00+00:00",
+              "inline_result": "would_block"
+            }
+          },
+          {
+            "id": "o002",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p001"
+            ],
+            "data": {
+              "id": "p001",
+              "revision": "r-8b2",
+              "captured_at": "2026-12-18T04:30:00Z",
+              "valid_from": "2026-12-18T04:20:00Z",
+              "valid_until": null,
+              "inspection_mode": "detection",
+              "rule_action": "block"
+            }
+          },
+          {
+            "id": "o003",
+            "name": "read_deployment_history",
+            "status": "ok",
+            "refs": [
+              "d001"
+            ],
+            "data": {
+              "id": "d001",
+              "entries": [
+                {
+                  "effective_from": "2026-12-18T04:10:00Z",
+                  "revision": "r-8b2"
+                }
+              ]
+            }
+          },
+          {
+            "id": "o004",
+            "name": "search_guidance",
+            "status": "ok",
+            "refs": [
+              "fmc-77-inspection-mode"
+            ],
+            "data": {
+              "release": "7.7",
+              "guidance": [
+                {
+                  "id": "fmc-77-inspection-mode",
+                  "release": "7.7",
+                  "title": "Snort 3 inspection mode and Would Block",
+                  "text": "In Detection mode, a matching Snort 3 Block rule alerts. In Prevention mode, a matching Block rule can block the connection. In FMC 7.7, the Inline Result distinguishes Block from Would Block, and Drop from Would Drop. If enforcement was expected, check the inspection mode and effective rule action deployed on the device at the event time. The reported result alone does not identify which condition caused it.",
+                  "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/snort3/snort3-custom-policies/intrusion-policies/t_editing_snort_3_intrusion_policies.html",
+                  "source_section": "Edit Snort 3 Intrusion Policies and Rule action logging"
+                }
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p001"
+              }
+            }
+          },
+          {
+            "name": "read_deployment_history",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_deployment_history",
+              "arguments": {
+                "artifact_id": "d001"
+              }
+            }
+          },
+          {
+            "name": "search_guidance",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "search_guidance",
+              "arguments": {
+                "query": "Snort inspection mode rule action Would Block"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 7465,
+            "usage": {
+              "input_tokens": 2048,
+              "output_tokens": 737
+            }
+          },
+          {
+            "name": "finish",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "finish",
+              "arguments": {
+                "outcome": "detection_mode_consistent",
+                "event_ids": [
+                  "r001"
+                ],
+                "artifact_ids": [
+                  "p001",
+                  "d001"
+                ],
+                "guidance_ids": [
+                  "fmc-77-inspection-mode"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "model_calls": 1,
+          "calls_with_usage": 1,
+          "input_tokens": 2048,
+          "output_tokens": 737
+        },
+        "model": "global.anthropic.claude-opus-5-5",
+        "run_id": "2a4364d0-c4b6-4634-b580-e44e1eb2eb0a",
+        "reason": "verified_handoff"
+      }
+    },
+    {
+      "id": "c081",
+      "title": "Policy and event disagree",
+      "question": "Does the event agree with the prevention policy deployed at the event time?",
+      "result": {
+        "schema_version": "1",
+        "mode": "adaptive",
+        "outcome": "event_policy_conflict",
+        "next_check": "Reconcile the event with the cited event-time policy and deployment records in FMC.",
+        "event_ids": [
+          "r001"
+        ],
+        "artifact_ids": [
+          "p001",
+          "d001"
+        ],
+        "guidance_ids": [
+          "fmc-77-inspection-mode"
+        ],
+        "observations": [
+          {
+            "id": "o001",
+            "name": "preloaded_event",
+            "status": "ok",
+            "refs": [
+              "r001"
+            ],
+            "data": {
+              "record_id": "r001",
+              "event_type": "intrusion",
+              "timestamp": "2026-12-18T05:02:00+00:00",
+              "inline_result": "would_block"
+            }
+          },
+          {
+            "id": "o002",
+            "name": "read_deployment_history",
+            "status": "ok",
+            "refs": [
+              "d001"
+            ],
+            "data": {
+              "id": "d001",
+              "entries": [
+                {
+                  "effective_from": "2026-12-18T04:10:00Z",
+                  "revision": "r-a51"
+                }
+              ]
+            }
+          },
+          {
+            "id": "o003",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p001"
+            ],
+            "data": {
+              "id": "p001",
+              "revision": "r-a51",
+              "captured_at": "2026-12-18T04:30:00Z",
+              "valid_from": "2026-12-18T04:20:00Z",
+              "valid_until": null,
+              "inspection_mode": "prevention",
+              "rule_action": "block"
+            }
+          },
+          {
+            "id": "o004",
+            "name": "search_guidance",
+            "status": "ok",
+            "refs": [
+              "fmc-77-inspection-mode",
+              "fmc-77-connection-identity"
+            ],
+            "data": {
+              "release": "7.7",
+              "guidance": [
+                {
+                  "id": "fmc-77-inspection-mode",
+                  "release": "7.7",
+                  "title": "Snort 3 inspection mode and Would Block",
+                  "text": "In Detection mode, a matching Snort 3 Block rule alerts. In Prevention mode, a matching Block rule can block the connection. In FMC 7.7, the Inline Result distinguishes Block from Would Block, and Drop from Would Drop. If enforcement was expected, check the inspection mode and effective rule action deployed on the device at the event time. The reported result alone does not identify which condition caused it.",
+                  "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/snort3/snort3-custom-policies/intrusion-policies/t_editing_snort_3_intrusion_policies.html",
+                  "source_section": "Edit Snort 3 Intrusion Policies and Rule action logging"
+                },
+                {
+                  "id": "fmc-77-connection-identity",
+                  "release": "7.7",
+                  "title": "Correlate an intrusion to its connection",
+                  "text": "Link the intrusion and connection records using the complete connection identity: device UUID (DeviceUUID), first packet time (FirstPacketSecond), connection instance ID, and connection counter. A counter can repeat on another device or Snort instance. Nearby event timestamps and the same source or destination address cannot establish this identity by themselves.",
+                  "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/Syslogs/fptd_syslog_guide/security-event-syslog-messages.html",
+                  "source_section": "Intrusion Event Field Descriptions"
+                }
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 1586,
+            "usage": {
+              "input_tokens": 1857,
+              "output_tokens": 56
+            }
+          },
+          {
+            "name": "read_deployment_history",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_deployment_history",
+              "arguments": {
+                "artifact_id": "d001"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 2025,
+            "usage": {
+              "input_tokens": 1973,
+              "output_tokens": 80
+            }
+          },
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p001"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 2970,
+            "usage": {
+              "input_tokens": 2134,
+              "output_tokens": 212
+            }
+          },
+          {
+            "name": "search_guidance",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "search_guidance",
+              "arguments": {
+                "query": "intrusion event inline result would_block meaning prevention inspection mode 7.7"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 4472,
+            "usage": {
+              "input_tokens": 2788,
+              "output_tokens": 374
+            }
+          },
+          {
+            "name": "finish",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "finish",
+              "arguments": {
+                "outcome": "event_policy_conflict",
+                "event_ids": [
+                  "r001"
+                ],
+                "artifact_ids": [
+                  "p001",
+                  "d001"
+                ],
+                "guidance_ids": [
+                  "fmc-77-inspection-mode"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "model_calls": 4,
+          "calls_with_usage": 4,
+          "input_tokens": 8752,
+          "output_tokens": 722
+        },
+        "model": "global.anthropic.claude-opus-5-5",
+        "run_id": "fc621528-4b02-477d-8ca3-b957edad8d23",
+        "reason": "verified_handoff"
+      },
+      "fixed": {
+        "schema_version": "1",
+        "mode": "fixed",
+        "outcome": "event_policy_conflict",
+        "next_check": "Reconcile the event with the cited event-time policy and deployment records in FMC.",
+        "event_ids": [
+          "r001"
+        ],
+        "artifact_ids": [
+          "p001",
+          "d001"
+        ],
+        "guidance_ids": [
+          "fmc-77-inspection-mode"
+        ],
+        "observations": [
+          {
+            "id": "o001",
+            "name": "preloaded_event",
+            "status": "ok",
+            "refs": [
+              "r001"
+            ],
+            "data": {
+              "record_id": "r001",
+              "event_type": "intrusion",
+              "timestamp": "2026-12-18T05:02:00+00:00",
+              "inline_result": "would_block"
+            }
+          },
+          {
+            "id": "o002",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p001"
+            ],
+            "data": {
+              "id": "p001",
+              "revision": "r-a51",
+              "captured_at": "2026-12-18T04:30:00Z",
+              "valid_from": "2026-12-18T04:20:00Z",
+              "valid_until": null,
+              "inspection_mode": "prevention",
+              "rule_action": "block"
+            }
+          },
+          {
+            "id": "o003",
+            "name": "read_deployment_history",
+            "status": "ok",
+            "refs": [
+              "d001"
+            ],
+            "data": {
+              "id": "d001",
+              "entries": [
+                {
+                  "effective_from": "2026-12-18T04:10:00Z",
+                  "revision": "r-a51"
+                }
+              ]
+            }
+          },
+          {
+            "id": "o004",
+            "name": "search_guidance",
+            "status": "ok",
+            "refs": [
+              "fmc-77-inspection-mode"
+            ],
+            "data": {
+              "release": "7.7",
+              "guidance": [
+                {
+                  "id": "fmc-77-inspection-mode",
+                  "release": "7.7",
+                  "title": "Snort 3 inspection mode and Would Block",
+                  "text": "In Detection mode, a matching Snort 3 Block rule alerts. In Prevention mode, a matching Block rule can block the connection. In FMC 7.7, the Inline Result distinguishes Block from Would Block, and Drop from Would Drop. If enforcement was expected, check the inspection mode and effective rule action deployed on the device at the event time. The reported result alone does not identify which condition caused it.",
+                  "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/snort3/snort3-custom-policies/intrusion-policies/t_editing_snort_3_intrusion_policies.html",
+                  "source_section": "Edit Snort 3 Intrusion Policies and Rule action logging"
+                }
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p001"
+              }
+            }
+          },
+          {
+            "name": "read_deployment_history",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_deployment_history",
+              "arguments": {
+                "artifact_id": "d001"
+              }
+            }
+          },
+          {
+            "name": "search_guidance",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "search_guidance",
+              "arguments": {
+                "query": "Snort inspection mode rule action Would Block"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 7260,
+            "usage": {
+              "input_tokens": 2046,
+              "output_tokens": 723
+            }
+          },
+          {
+            "name": "finish",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "finish",
+              "arguments": {
+                "outcome": "event_policy_conflict",
+                "event_ids": [
+                  "r001"
+                ],
+                "artifact_ids": [
+                  "p001",
+                  "d001"
+                ],
+                "guidance_ids": [
+                  "fmc-77-inspection-mode"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "model_calls": 1,
+          "calls_with_usage": 1,
+          "input_tokens": 2046,
+          "output_tokens": 723
+        },
+        "model": "global.anthropic.claude-opus-5-5",
+        "run_id": "b571108e-7698-4501-b7b6-c8d30e112c22",
+        "reason": "verified_handoff"
+      }
+    },
+    {
+      "id": "c032",
+      "title": "Invalid response: safe stop",
+      "question": "What happens when the model returns a request the application cannot accept? Compare the fixed collector on the same export.",
+      "result": {
+        "schema_version": "1",
+        "mode": "fallback",
+        "outcome": "insufficient_evidence",
+        "next_check": "Collect the missing event-time policy revision and deployment history before drawing a conclusion.",
+        "event_ids": [
+          "r001"
+        ],
+        "artifact_ids": [],
+        "guidance_ids": [],
+        "observations": [
+          {
+            "id": "o001",
+            "name": "preloaded_event",
+            "status": "ok",
+            "refs": [
+              "r001"
+            ],
+            "data": {
+              "record_id": "r001",
+              "event_type": "intrusion",
+              "timestamp": "2026-12-18T05:03:00+00:00",
+              "inline_result": "would_block"
+            }
+          },
+          {
+            "id": "o002",
+            "name": "read_deployment_history",
+            "status": "ok",
+            "refs": [
+              "d001"
+            ],
+            "data": {
+              "id": "d001",
+              "entries": [
+                {
+                  "effective_from": "2026-12-18T04:10:00Z",
+                  "revision": "r-f93"
+                },
+                {
+                  "effective_from": "2026-12-18T05:09:00Z",
+                  "revision": "r-2d7"
+                }
+              ]
+            }
+          },
+          {
+            "id": "o003",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p001"
+            ],
+            "data": {
+              "id": "p001",
+              "revision": "r-f93",
+              "captured_at": "2026-12-18T04:30:00Z",
+              "valid_from": "2026-12-18T04:20:00Z",
+              "valid_until": "2026-12-18T05:09:00Z",
+              "inspection_mode": "detection",
+              "rule_action": "block"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 1846,
+            "usage": {
+              "input_tokens": 1888,
+              "output_tokens": 85
+            }
+          },
+          {
+            "name": "read_deployment_history",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_deployment_history",
+              "arguments": {
+                "artifact_id": "d001"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 2810,
+            "usage": {
+              "input_tokens": 2038,
+              "output_tokens": 171
+            }
+          },
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p001"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "failed",
+            "elapsed_ms": 4220,
+            "usage": {
+              "input_tokens": 2211,
+              "output_tokens": 408
+            }
+          }
+        ],
+        "usage": {
+          "model_calls": 3,
+          "calls_with_usage": 3,
+          "input_tokens": 6137,
+          "output_tokens": 664
+        },
+        "model": "global.anthropic.claude-opus-5-5",
+        "run_id": "dbab6d92-e7e0-4559-9eb3-9894f37811ef",
+        "reason": "invalid_tool_call"
+      },
+      "fixed": {
+        "schema_version": "1",
+        "mode": "fixed",
+        "outcome": "deployment_changed_after_event",
+        "next_check": "Compare the cited event-time and later policy revisions before judging enforcement.",
+        "event_ids": [
+          "r001"
+        ],
+        "artifact_ids": [
+          "p001",
+          "d001",
+          "p002"
+        ],
+        "guidance_ids": [
+          "fmc-77-inspection-mode"
+        ],
+        "observations": [
+          {
+            "id": "o001",
+            "name": "preloaded_event",
+            "status": "ok",
+            "refs": [
+              "r001"
+            ],
+            "data": {
+              "record_id": "r001",
+              "event_type": "intrusion",
+              "timestamp": "2026-12-18T05:03:00+00:00",
+              "inline_result": "would_block"
+            }
+          },
+          {
+            "id": "o002",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p001"
+            ],
+            "data": {
+              "id": "p001",
+              "revision": "r-f93",
+              "captured_at": "2026-12-18T04:30:00Z",
+              "valid_from": "2026-12-18T04:20:00Z",
+              "valid_until": "2026-12-18T05:09:00Z",
+              "inspection_mode": "detection",
+              "rule_action": "block"
+            }
+          },
+          {
+            "id": "o003",
+            "name": "read_deployment_history",
+            "status": "ok",
+            "refs": [
+              "d001"
+            ],
+            "data": {
+              "id": "d001",
+              "entries": [
+                {
+                  "effective_from": "2026-12-18T04:10:00Z",
+                  "revision": "r-f93"
+                },
+                {
+                  "effective_from": "2026-12-18T05:09:00Z",
+                  "revision": "r-2d7"
+                }
+              ]
+            }
+          },
+          {
+            "id": "o004",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p002"
+            ],
+            "data": {
+              "id": "p002",
+              "revision": "r-2d7",
+              "captured_at": "2026-12-18T05:12:00Z",
+              "valid_from": "2026-12-18T05:09:00Z",
+              "valid_until": null,
+              "inspection_mode": "prevention",
+              "rule_action": "block"
+            }
+          },
+          {
+            "id": "o005",
+            "name": "search_guidance",
+            "status": "ok",
+            "refs": [
+              "fmc-77-inspection-mode"
+            ],
+            "data": {
+              "release": "7.7",
+              "guidance": [
+                {
+                  "id": "fmc-77-inspection-mode",
+                  "release": "7.7",
+                  "title": "Snort 3 inspection mode and Would Block",
+                  "text": "In Detection mode, a matching Snort 3 Block rule alerts. In Prevention mode, a matching Block rule can block the connection. In FMC 7.7, the Inline Result distinguishes Block from Would Block, and Drop from Would Drop. If enforcement was expected, check the inspection mode and effective rule action deployed on the device at the event time. The reported result alone does not identify which condition caused it.",
+                  "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/snort3/snort3-custom-policies/intrusion-policies/t_editing_snort_3_intrusion_policies.html",
+                  "source_section": "Edit Snort 3 Intrusion Policies and Rule action logging"
+                }
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p001"
+              }
+            }
+          },
+          {
+            "name": "read_deployment_history",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_deployment_history",
+              "arguments": {
+                "artifact_id": "d001"
+              }
+            }
+          },
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p002"
+              }
+            }
+          },
+          {
+            "name": "search_guidance",
+            "status": "ok",
+            "elapsed_ms": 1,
+            "request": {
+              "name": "search_guidance",
+              "arguments": {
+                "query": "Snort inspection mode rule action Would Block"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 4267,
+            "usage": {
+              "input_tokens": 2285,
+              "output_tokens": 409
+            }
+          },
+          {
+            "name": "finish",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "finish",
+              "arguments": {
+                "outcome": "deployment_changed_after_event",
+                "event_ids": [
+                  "r001"
+                ],
+                "artifact_ids": [
+                  "p001",
+                  "d001",
+                  "p002"
+                ],
+                "guidance_ids": [
+                  "fmc-77-inspection-mode"
+                ]
+              }
+            }
+          }
+        ],
+        "usage": {
+          "model_calls": 1,
+          "calls_with_usage": 1,
+          "input_tokens": 2285,
+          "output_tokens": 409
+        },
+        "model": "global.anthropic.claude-opus-5-5",
+        "run_id": "e4bc2871-e8ae-4931-8cb0-41130e83e4be",
+        "reason": "verified_handoff"
+      }
+    },
+    {
+      "id": "c064",
+      "title": "Missing event-time policy",
+      "question": "Can the available exports establish which policy was active when this event occurred?",
+      "result": {
+        "schema_version": "1",
+        "mode": "adaptive",
+        "outcome": "insufficient_evidence",
+        "next_check": "Collect the missing event-time policy revision and deployment history before drawing a conclusion.",
+        "event_ids": [
+          "r001"
+        ],
+        "artifact_ids": [
+          "d001",
+          "p001"
+        ],
+        "guidance_ids": [],
+        "observations": [
+          {
+            "id": "o001",
+            "name": "preloaded_event",
+            "status": "ok",
+            "refs": [
+              "r001"
+            ],
+            "data": {
+              "record_id": "r001",
+              "event_type": "intrusion",
+              "timestamp": "2026-12-18T05:04:00+00:00",
+              "inline_result": "would_block"
+            }
+          },
+          {
+            "id": "o002",
+            "name": "read_deployment_history",
+            "status": "ok",
+            "refs": [
+              "d001"
+            ],
+            "data": {
+              "id": "d001",
+              "entries": [
+                {
+                  "effective_from": "2026-12-18T04:10:00Z",
+                  "revision": "r-c18"
+                },
+                {
+                  "effective_from": "2026-12-18T05:00:00Z",
+                  "revision": "r-6e5"
+                }
+              ]
+            }
+          },
+          {
+            "id": "o003",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p001"
+            ],
+            "data": {
+              "id": "p001",
+              "revision": "r-c18",
+              "captured_at": "2026-12-18T04:55:00Z",
+              "valid_from": "2026-12-18T04:20:00Z",
+              "valid_until": "2026-12-18T05:00:00Z",
+              "inspection_mode": "detection",
+              "rule_action": "block"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 2059,
+            "usage": {
+              "input_tokens": 1857,
+              "output_tokens": 93
+            }
+          },
+          {
+            "name": "read_deployment_history",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_deployment_history",
+              "arguments": {
+                "artifact_id": "d001"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 3439,
+            "usage": {
+              "input_tokens": 2007,
+              "output_tokens": 267
+            }
+          },
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p001"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 4076,
+            "usage": {
+              "input_tokens": 2180,
+              "output_tokens": 376
+            }
+          },
+          {
+            "name": "finish",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "finish",
+              "arguments": {
+                "outcome": "insufficient_evidence",
+                "event_ids": [
+                  "r001"
+                ],
+                "artifact_ids": [
+                  "d001",
+                  "p001"
+                ],
+                "guidance_ids": []
+              }
+            }
+          }
+        ],
+        "usage": {
+          "model_calls": 3,
+          "calls_with_usage": 3,
+          "input_tokens": 6044,
+          "output_tokens": 736
+        },
+        "model": "global.anthropic.claude-opus-5-5",
+        "run_id": "1f9a9d19-1f8b-4bf2-8de6-187061e7ab8b",
+        "reason": "verified_handoff"
+      },
+      "fixed": {
+        "schema_version": "1",
+        "mode": "fixed",
+        "outcome": "insufficient_evidence",
+        "next_check": "Collect the missing event-time policy revision and deployment history before drawing a conclusion.",
+        "event_ids": [
+          "r001"
+        ],
+        "artifact_ids": [
+          "p001",
+          "d001"
+        ],
+        "guidance_ids": [],
+        "observations": [
+          {
+            "id": "o001",
+            "name": "preloaded_event",
+            "status": "ok",
+            "refs": [
+              "r001"
+            ],
+            "data": {
+              "record_id": "r001",
+              "event_type": "intrusion",
+              "timestamp": "2026-12-18T05:04:00+00:00",
+              "inline_result": "would_block"
+            }
+          },
+          {
+            "id": "o002",
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "refs": [
+              "p001"
+            ],
+            "data": {
+              "id": "p001",
+              "revision": "r-c18",
+              "captured_at": "2026-12-18T04:55:00Z",
+              "valid_from": "2026-12-18T04:20:00Z",
+              "valid_until": "2026-12-18T05:00:00Z",
+              "inspection_mode": "detection",
+              "rule_action": "block"
+            }
+          },
+          {
+            "id": "o003",
+            "name": "read_deployment_history",
+            "status": "ok",
+            "refs": [
+              "d001"
+            ],
+            "data": {
+              "id": "d001",
+              "entries": [
+                {
+                  "effective_from": "2026-12-18T04:10:00Z",
+                  "revision": "r-c18"
+                },
+                {
+                  "effective_from": "2026-12-18T05:00:00Z",
+                  "revision": "r-6e5"
+                }
+              ]
+            }
+          },
+          {
+            "id": "o004",
+            "name": "search_guidance",
+            "status": "ok",
+            "refs": [
+              "fmc-77-inspection-mode"
+            ],
+            "data": {
+              "release": "7.7",
+              "guidance": [
+                {
+                  "id": "fmc-77-inspection-mode",
+                  "release": "7.7",
+                  "title": "Snort 3 inspection mode and Would Block",
+                  "text": "In Detection mode, a matching Snort 3 Block rule alerts. In Prevention mode, a matching Block rule can block the connection. In FMC 7.7, the Inline Result distinguishes Block from Would Block, and Drop from Would Drop. If enforcement was expected, check the inspection mode and effective rule action deployed on the device at the event time. The reported result alone does not identify which condition caused it.",
+                  "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/snort3/snort3-custom-policies/intrusion-policies/t_editing_snort_3_intrusion_policies.html",
+                  "source_section": "Edit Snort 3 Intrusion Policies and Rule action logging"
+                }
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "name": "read_policy_snapshot",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_policy_snapshot",
+              "arguments": {
+                "artifact_id": "p001"
+              }
+            }
+          },
+          {
+            "name": "read_deployment_history",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "read_deployment_history",
+              "arguments": {
+                "artifact_id": "d001"
+              }
+            }
+          },
+          {
+            "name": "search_guidance",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "search_guidance",
+              "arguments": {
+                "query": "Snort inspection mode rule action Would Block"
+              }
+            }
+          },
+          {
+            "name": "model_call",
+            "status": "ok",
+            "elapsed_ms": 8092,
+            "usage": {
+              "input_tokens": 2092,
+              "output_tokens": 764
+            }
+          },
+          {
+            "name": "finish",
+            "status": "ok",
+            "elapsed_ms": 0,
+            "request": {
+              "name": "finish",
+              "arguments": {
+                "outcome": "insufficient_evidence",
+                "event_ids": [
+                  "r001"
+                ],
+                "artifact_ids": [
+                  "p001",
+                  "d001"
+                ],
+                "guidance_ids": []
+              }
+            }
+          }
+        ],
+        "usage": {
+          "model_calls": 1,
+          "calls_with_usage": 1,
+          "input_tokens": 2092,
+          "output_tokens": 764
+        },
+        "model": "global.anthropic.claude-opus-5-5",
+        "run_id": "b6d2d4b1-5bcb-4c28-8e3d-4a3c5368d110",
+        "reason": "verified_handoff"
+      }
+    }
+  ]
 }
