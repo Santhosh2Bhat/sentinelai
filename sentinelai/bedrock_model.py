@@ -1,6 +1,6 @@
 import json
 from collections.abc import Mapping
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError, PartialCredentialsError
@@ -9,6 +9,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
 MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+_INFERENCE_PROFILES = {
+    "us": MODEL_ID,
+    "global": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+}
 AWS_REGION = "us-east-1"
 _HANDOFF_TOOL = "submit_handoff"
 _MAX_REQUEST_BYTES = 128 * 1024
@@ -61,7 +65,10 @@ class ModelError(Exception):
 class BedrockModel:
     model_name = MODEL_ID
 
-    def __init__(self, *, client: Any = None) -> None:
+    def __init__(self, *, client: Any = None, inference_scope: Literal["us", "global"] = "us") -> None:
+        if inference_scope not in _INFERENCE_PROFILES:
+            raise ValueError("Choose us or global as the Bedrock inference scope.")
+        self.model_name = _INFERENCE_PROFILES[inference_scope]
         self._client = client
         self._model: ChatBedrockConverse | None = None
 
@@ -87,7 +94,7 @@ class BedrockModel:
         try:
             if self._model is None:
                 self._model = ChatBedrockConverse(
-                    model=MODEL_ID,
+                    model=self.model_name,
                     region_name=AWS_REGION,
                     max_tokens=_MAX_OUTPUT_TOKENS,
                     temperature=0,

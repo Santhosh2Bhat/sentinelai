@@ -177,9 +177,9 @@ The latest comparison uses the cached pinned MiniLM model and the unchanged synt
 
 ## Investigate a case with Claude on AWS Bedrock
 
-The optional agent uses Claude Haiku 4.5 through `ChatBedrockConverse`. It calls Bedrock from `us-east-1` with the US inference profile `us.anthropic.claude-haiku-4-5-20251001-v1:0`. Bedrock can process the request in a supported US Region within that profile. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html)
+The optional agent uses Claude Haiku 4.5 through `ChatBedrockConverse` from `us-east-1`. The default `--inference-scope us` selects `us.anthropic.claude-haiku-4-5-20251001-v1:0`, which can route requests within supported US Regions. For an account approved for global inference, `--inference-scope global` selects `global.anthropic.claude-haiku-4-5-20251001-v1:0`. Global inference can process model input and output in supported AWS commercial Regions worldwide. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html) · [Global inference routing](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
 
-Use an approved AWS profile with Claude access and `bedrock:InvokeModel` permissions for the inference profile and its foundation model resources. The AWS SDK resolves credentials from its standard chain. Set `AWS_PROFILE` if you need to select a named profile. AWS bills inference usage through that account. [AWS credential configuration](https://docs.aws.amazon.com/boto3/latest/guide/configuration.html) · [Cross-Region IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html)
+Use an approved AWS profile with Claude access and `bedrock:InvokeModel` permissions for the selected inference profile and its foundation model resources. The AWS SDK resolves credentials from its standard chain. Set `AWS_PROFILE` if you need to select a named profile. AWS bills inference usage through that account. The verified demo account permits the global profile and denies the US profile, so the examples below explicitly select global scope. Keep the US default for accounts approved for that profile. [AWS credential configuration](https://docs.aws.amazon.com/boto3/latest/guide/configuration.html) · [US inference IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html) · [Global inference IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
 
 Use the bundled synthetic Branch A case for the cloud demo. The model receives scoped comparisons, evidence IDs, record types, and relevant public guidance. The local report cites source locations. Exact timestamps are available in the source records.
 
@@ -188,7 +188,7 @@ python3 -m pip install -r requirements-agent.txt
 python3 -m sentinelai investigate --checklist examples/policy-checklist.json \
   --file examples/policy-run.jsonl \
   --start 2026-12-03T10:00:00Z --end 2026-12-03T10:05:00Z \
-  --case-id branch-a-prevention --release 7.7
+  --case-id branch-a-prevention --release 7.7 --inference-scope global
 ```
 
 Python determines the policy result first. LangGraph gives Claude one read-only lookup and a second call to select a next check from approved options. Python validates the selection and cited IDs before showing the recommendation. If a step fails, the CLI returns the rules report and the fallback reason. Add `--json` to inspect the report and per-step timings. The workflow disables LangSmith tracing and reports its steps locally.
@@ -204,11 +204,11 @@ mkdir -m 700 -p .sentinel-checkpoints
 python3 -m sentinelai investigate --checklist examples/policy-checklist.json \
   --file examples/policy-run.jsonl \
   --start 2026-12-03T10:00:00Z --end 2026-12-03T10:05:00Z \
-  --case-id branch-a-prevention --release 7.7 \
+  --case-id branch-a-prevention --release 7.7 --inference-scope global \
   --pause-after-lookup .sentinel-checkpoints/branch-a.sqlite3
 ```
 
-Repeat the command with `--resume-from .sentinel-checkpoints/branch-a.sqlite3` in place of `--pause-after-lookup`. The local SQLite checkpoint contains the lookup reference, trace, and a fingerprint of the normalized inputs. Resume checks that fingerprint, rebuilds the scoped lookup result from the same inputs, and enters LangGraph at the handoff step. The trace keeps its original ID and includes both stages.
+Repeat the command with `--resume-from .sentinel-checkpoints/branch-a.sqlite3` in place of `--pause-after-lookup`, keeping the same inference scope. The local SQLite checkpoint contains the lookup reference, trace, and a fingerprint of the normalized inputs. Resume checks that fingerprint, rebuilds the scoped lookup result from the same inputs, and enters LangGraph at the handoff step. The trace keeps its original ID and includes both stages.
 
 SQLite claims a checkpoint before drafting so only one resume can use that file. If the process stops after that claim, the handoff outcome may be unknown and another resume is rejected. The checkpoint covers the successful lookup boundary. Keep checkpoint files in a private local directory.
 
@@ -216,15 +216,30 @@ SQLite claims a checkpoint before drafting so only one resume can use that file.
 
 ```bash
 python3 -m sentinelai eval-investigation
-python3 -m sentinelai eval-investigation --bedrock --json
-python3 -m sentinelai eval-investigation --bedrock --compare-fixed --json
+python3 -m sentinelai eval-investigation --bedrock --inference-scope global --json
+python3 -m sentinelai eval-investigation --bedrock --compare-fixed --inference-scope global --json
 ```
 
-The first command scores Python's findings, evidence IDs, and next checks on eight versioned synthetic cases. The second runs the model-selected lookup and handoff on the same cases. The third adds a fixed lookup so you can measure what the model's lookup decision contributes beyond drafting the handoff.
+The first command scores Python's findings, evidence IDs, and next checks on eight versioned synthetic cases. The second runs the model-selected lookup and handoff on the same cases. The third adds a fixed lookup so you can measure what the model's lookup decision contributes beyond drafting the handoff. Use only the bundled synthetic cases for this global inference evaluation. `--inference-scope` requires `--bedrock` on the evaluator.
 
 Both Claude paths start from the same verified facts, have the same lookup limit, and use the same model, handoff prompt, and citation checks. They can retrieve different evidence. The fixed path builds its lookup from case facts and makes one Claude call when the lookup succeeds. The model-selected path makes one call to choose the lookup and one to draft the handoff when both steps succeed.
 
-The report shows next-check accuracy, citation relevance, abstentions, fallbacks, latency, and model calls and tokens for each strategy. The paired score counts cases evaluated by both Claude paths and includes the rules recommendation whenever a path falls back. The answer key stays local. Both Bedrock commands use metered inference under the configured AWS profile. A credential or access failure stops further Bedrock calls while rules still cover the full set. A live attempt with the pinned dependencies authenticated successfully but encountered an explicit identity-policy deny for `bedrock:InvokeModel`. The evaluator stopped after the first denied model request and preserved all eight rules results. Successful live Claude recommendations and their quality remain unmeasured.
+The report shows next-check accuracy, citation relevance, abstentions, fallbacks, latency, and model calls and tokens for each strategy. The paired score counts cases evaluated by both Claude paths and includes the rules recommendation whenever a path falls back. The answer key stays local. Both Bedrock commands use metered inference under the configured AWS profile. A credential or access failure stops further Bedrock calls while rules still cover the full set.
+
+One live run with the pinned dependencies and global Haiku profile completed all eight synthetic cases.
+
+| Metric | Rules | Fixed lookup + Claude | Claude-selected lookup |
+| --- | ---: | ---: | ---: |
+| Correct findings and case evidence | 8/8 | 8/8 | 8/8 |
+| Correct next checks including fallbacks | 8/8 | 4/8 | 6/8 |
+| Correct assisted next checks | — | 2/6 | 0/2 |
+| Rules fallbacks | — | 2 | 6 |
+| Model calls with reported usage | 0 | 6/6 | 8/8 |
+| Input tokens | 0 | 6,636 | 8,024 |
+| Output tokens | 0 | 506 | 618 |
+| Unsupported assisted citations | — | 0 | 0 |
+
+Both Claude workflows preserved the Python findings. Four model-selected lookups fell back after invalid tool calls. The two successful agent handoffs chose a generic review that missed the labeled next check. These measurements favor rules for the current cases. Improving assisted next-check quality remains open.
 
 ## Review a handoff
 

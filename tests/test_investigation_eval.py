@@ -2,6 +2,8 @@ import json
 import subprocess
 import sys
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -59,6 +61,55 @@ raise SystemExit(main())
         self.assertEqual(report["rules"]["findings_correct"], report["rules"]["total"])
         self.assertEqual(report["rules"]["checks_correct"], report["rules"]["total"])
         self.assertTrue(all(case["agent"] is None for case in report["cases"]))
+
+    def test_cli_rejects_global_scope_without_bedrock_before_importing_the_provider(self):
+        script = """
+import sys
+sys.modules["sentinelai.bedrock_model"] = None
+sys.modules["langgraph"] = None
+from sentinelai.__main__ import main
+sys.argv = ["sentinelai", "eval-investigation", "--inference-scope", "global", "--json"]
+raise SystemExit(main())
+"""
+        process = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=PROJECT, capture_output=True, text=True, timeout=15,
+        )
+
+        self.assertEqual(process.returncode, 2, process.stderr)
+        self.assertIn("--inference-scope global requires --bedrock", process.stderr)
+        self.assertEqual(process.stdout, "")
+        self.assertNotIn("Traceback", process.stderr)
+
+    def test_cli_passes_the_default_and_global_scope_to_each_bedrock_workflow(self):
+        from sentinelai.__main__ import main
+
+        workflows = (
+            ["eval-investigation", "--bedrock", "--json"],
+            [
+                "investigate", "--checklist", str(PROJECT / "examples" / "policy-checklist.json"),
+                "--file", str(PROJECT / "examples" / "policy-run.jsonl"),
+                "--start", "2026-12-03T10:00:00Z", "--end", "2026-12-03T10:05:00Z",
+                "--case-id", "branch-a-prevention", "--release", "7.7", "--json",
+            ],
+        )
+        for workflow in workflows:
+            for scope, flags in (("us", []), ("global", ["--inference-scope", "global"])):
+                with self.subTest(command=workflow[0], scope=scope):
+                    model = SimpleNamespace(
+                        model_name=f"{scope}.anthropic.claude-haiku-4-5-20251001-v1:0",
+                        chat=Mock(return_value={"content": "No tool requested."}),
+                    )
+                    output = StringIO()
+                    with (
+                        patch("sentinelai.bedrock_model.BedrockModel", return_value=model) as constructor,
+                        patch.object(sys, "argv", ["sentinelai", *workflow, *flags]),
+                        redirect_stdout(output),
+                    ):
+                        self.assertEqual(main(), 0)
+
+                    constructor.assert_called_once_with(inference_scope=scope)
+                    self.assertEqual(json.loads(output.getvalue())["model"], model.model_name)
+                    self.assertTrue(model.chat.called)
 
     def test_counts_a_supported_handoff_and_keeps_fallback_separate(self):
         model = mismatch_model(

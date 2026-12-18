@@ -201,6 +201,11 @@ def main() -> int:
         help="Compare Claude-selected lookup with a fixed lookup and the same Claude handoff (requires --bedrock)",
     )
     investigation_eval.add_argument("--json", action="store_true", help="Print the evaluation metrics, case labels, and step traces")
+    for command in (investigation, investigation_eval):
+        command.add_argument(
+            "--inference-scope", choices=("us", "global"), default="us",
+            help="Bedrock profile routing scope. Global can process requests in supported AWS Regions worldwide.",
+        )
     benchmark = commands.add_parser("bench-api", help="Measure concurrent synthetic checklist runs over local HTTP")
     benchmark.add_argument("--requests", type=int, default=120, help="Number of timed requests (default: 120)")
     benchmark.add_argument("--concurrency", type=int, default=8, help="Maximum requests in flight (default: 8)")
@@ -220,6 +225,8 @@ def main() -> int:
         triage.error("--input-format ftd-syslog requires --file")
     if args.command == "eval-investigation" and args.compare_fixed and not args.bedrock:
         investigation_eval.error("--compare-fixed requires --bedrock")
+    if args.command == "eval-investigation" and args.inference_scope != "us" and not args.bedrock:
+        investigation_eval.error("--inference-scope global requires --bedrock")
 
     if args.command == "list":
         for case in load_cases().values():
@@ -278,7 +285,7 @@ def main() -> int:
             if args.bedrock:
                 from sentinelai.bedrock_model import BedrockModel
 
-                model = BedrockModel()
+                model = BedrockModel(inference_scope=args.inference_scope)
             result = evaluate_investigations(model, compare_fixed=args.compare_fixed)
             if args.json:
                 print(json.dumps(result, indent=2))
@@ -392,7 +399,7 @@ def main() -> int:
                 from sentinelai.investigation import InvestigationCheckpoint, checkpoint_fingerprint, run_investigation
 
                 corpus = load_corpus()
-                model = BedrockModel()
+                model = BedrockModel(inference_scope=args.inference_scope)
                 inputs = (case_result, records, corpus, args.release, model)
                 if args.pause_after_lookup is not None or args.resume_from is not None:
                     from sentinelai.checkpoint_store import claim_checkpoint, finish_checkpoint, new_checkpoint, read_checkpoint

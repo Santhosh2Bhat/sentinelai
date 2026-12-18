@@ -6,12 +6,13 @@ from unittest.mock import patch
 from botocore import UNSIGNED
 from botocore.config import Config
 from botocore.session import Session
-from botocore.stub import Stubber
+from botocore.stub import ANY, Stubber
 
 from sentinelai.bedrock_model import BedrockModel, ModelError, TokenUsage
 
 
 MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+GLOBAL_MODEL_ID = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
 MESSAGES = [
     {"role": "system", "content": "Use a read only tool."},
     {"role": "user", "content": "Explain this synthetic case."},
@@ -80,6 +81,38 @@ class BedrockModelTests(unittest.TestCase):
         self.assertEqual(tool["inputSchema"]["json"], SEARCH_SCHEMA)
         self.assertEqual(request["inferenceConfig"]["temperature"], 0)
         self.assertGreater(request["inferenceConfig"]["maxTokens"], 0)
+
+    def test_global_scope_reaches_converse_without_changing_the_client_region(self):
+        model = BedrockModel(client=self.client, inference_scope="global")
+        arguments = {"query": "inspection mode"}
+        self.stubber.add_response(
+            "converse", completion([tool_use("search_guidance", arguments)]),
+            expected_params={
+                "modelId": GLOBAL_MODEL_ID,
+                "system": [{"text": MESSAGES[0]["content"]}],
+                "messages": [{"role": "user", "content": [{"text": MESSAGES[1]["content"]}]}],
+                "toolConfig": ANY,
+                "inferenceConfig": ANY,
+            },
+        )
+
+        result = model.chat(MESSAGES, tools=TOOLS)
+
+        self.stubber.assert_no_pending_responses()
+        self.assertEqual(model.model_name, GLOBAL_MODEL_ID)
+        self.assertEqual(self.client.meta.region_name, "us-east-1")
+        self.assertEqual(len(self.requests), 1)
+        self.assertEqual(self.requests[0]["modelId"], GLOBAL_MODEL_ID)
+        self.assertEqual(result["tool_calls"][0]["function"]["arguments"], arguments)
+
+    def test_invalid_inference_scope_is_rejected_before_loading_the_provider(self):
+        with patch("sentinelai.bedrock_model.ChatBedrockConverse") as provider:
+            for scope in ("eu", "GLOBAL", "", None):
+                with self.subTest(scope=scope), self.assertRaises(ValueError):
+                    BedrockModel(client=self.client, inference_scope=scope)
+
+        provider.assert_not_called()
+        self.assertEqual(self.requests, [])
 
     def test_submits_exactly_the_handoff_schema_to_bedrock(self):
         handoff = {"evidence_ids": ["r001"]}
