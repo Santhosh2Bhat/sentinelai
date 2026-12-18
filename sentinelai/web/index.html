@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Review the evidence behind a Cisco FTD policy verification run.">
+  <title>Policy Verification · SentinelAI</title>
+  <link rel="stylesheet" href="/assets/dashboard.css">
+  <script type="module" src="/assets/dashboard.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><span class="brand-icon"></span></span>
+        <span>SentinelAI</span>
+      </a>
+      <!-- local-only:start -->
+      <a class="header-link" href="/docs">API reference <span aria-hidden="true">↗</span></a>
+      <!-- local-only:end -->
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="page-intro" aria-labelledby="page-title">
+      <div class="page-copy">
+        <h1 id="page-title">Policy verification</h1>
+        <p>Compare expected firewall behavior with the actions Cisco FTD recorded.</p>
+      </div>
+      <div class="intro-actions">
+        <span class="static-note">Synthetic sample report</span>
+        <button id="run-sample" class="button button-primary" type="button">Run sample</button>
+      </div>
+    </section>
+
+    <!-- local-only:start -->
+    <details class="panel custom-run" id="checklist-builder">
+      <summary class="custom-run-toggle">Create a checklist</summary>
+      <div class="custom-run-form">
+        <div class="run-fields">
+          <div class="run-field">
+            <label for="baseline-export">Reference FTD export</label>
+            <input id="baseline-export" type="file" accept=".json,.jsonl,.ndjson,.log,.txt,application/json,text/plain" aria-describedby="baseline-hint">
+            <span class="field-hint" id="baseline-hint">Up to 1 MiB. Leave empty to use the sample.</span>
+          </div>
+          <div class="run-field">
+            <label for="baseline-input-format">Reference export format</label>
+            <select id="baseline-input-format" aria-describedby="baseline-format-hint">
+              <option value="normalized">Normalized JSON or JSON Lines</option>
+              <option value="ftd-syslog">FTD syslog (ISO timestamp)</option>
+            </select>
+            <span class="field-hint" id="baseline-format-hint">Syslog needs ISO 8601 timestamps with a time zone and event IDs 430001, 430002, or 430003.</span>
+          </div>
+        </div>
+        <div class="custom-run-actions">
+          <button class="button button-quiet" type="button" id="find-selectors">Find rules</button>
+        </div>
+        <p class="message" id="builder-message" role="status" hidden></p>
+
+        <form class="builder-fields" id="add-checklist-case" hidden>
+          <div class="run-field">
+            <label for="case-selector">Device and Snort rule</label>
+            <select id="case-selector" required></select>
+          </div>
+          <div class="run-fields">
+            <div class="run-field">
+              <label for="draft-case-id">Case ID</label>
+              <input id="draft-case-id" type="text" placeholder="branch-a-block" maxlength="80" required>
+            </div>
+            <div class="run-field">
+              <label for="draft-snort">Expected Snort result</label>
+              <select id="draft-snort"></select>
+            </div>
+            <div class="run-field">
+              <label for="draft-connection">Expected connection action</label>
+              <select id="draft-connection"></select>
+            </div>
+          </div>
+          <div class="custom-run-actions">
+            <button class="button button-quiet" type="submit">Add case</button>
+          </div>
+        </form>
+
+        <form class="builder-fields" id="save-checklist" hidden>
+          <ol class="draft-cases" id="draft-cases" aria-label="Checklist draft cases"></ol>
+          <div class="run-field">
+            <label for="draft-checklist-id">Checklist ID</label>
+            <input id="draft-checklist-id" type="text" placeholder="branch-rollout" maxlength="80" required>
+          </div>
+          <div class="custom-run-actions">
+            <button class="button button-primary" id="download-checklist" type="submit">Download checklist</button>
+          </div>
+        </form>
+      </div>
+    </details>
+
+    <details class="panel custom-run">
+      <summary class="custom-run-toggle">Run your own check</summary>
+      <form class="custom-run-form" id="custom-run-form">
+        <div class="run-fields">
+          <div class="run-field">
+            <label for="checklist-file">Checklist JSON</label>
+            <input id="checklist-file" type="file" accept=".json,application/json" aria-describedby="checklist-hint">
+            <span class="field-hint" id="checklist-hint">Leave empty to use the bundled checklist.</span>
+          </div>
+          <div class="run-field">
+            <label for="export-file">FTD export</label>
+            <input id="export-file" type="file" accept=".json,.jsonl,.ndjson,.log,.txt,application/json,text/plain" aria-describedby="export-hint" required>
+            <span class="field-hint" id="export-hint">Up to 1 MiB.</span>
+          </div>
+          <div class="run-field run-field-wide">
+            <label for="export-input-format">FTD export format</label>
+            <select id="export-input-format" aria-describedby="export-format-hint">
+              <option value="normalized">Normalized JSON or JSON Lines</option>
+              <option value="ftd-syslog">FTD syslog (ISO timestamp)</option>
+            </select>
+            <span class="field-hint" id="export-format-hint">Syslog needs ISO 8601 timestamps with a time zone and event IDs 430001, 430002, or 430003.</span>
+          </div>
+          <div class="run-field">
+            <label for="window-start">Start time (UTC)</label>
+            <input id="window-start" type="datetime-local" step="1" required>
+          </div>
+          <div class="run-field">
+            <label for="window-end">End time (UTC)</label>
+            <input id="window-end" type="datetime-local" step="1" required>
+          </div>
+        </div>
+        <div class="custom-run-actions">
+          <button class="button button-primary" id="run-custom" type="submit">Run check</button>
+        </div>
+      </form>
+    </details>
+    <!-- local-only:end -->
+
+    <dl class="run-context" id="run-context" hidden>
+      <div class="context-item">
+        <dt class="context-label">Checklist</dt>
+        <dd class="context-value" id="checklist-name"></dd>
+      </div>
+      <div class="context-item">
+        <dt class="context-label">Source</dt>
+        <dd class="context-value"><span class="context-dot" aria-hidden="true"></span><span id="source-name"></span></dd>
+      </div>
+      <div class="context-item">
+        <dt class="context-label">Test window (UTC)</dt>
+        <dd class="context-value" id="test-window"></dd>
+      </div>
+    </dl>
+
+    <div class="message" id="run-message" role="status" hidden></div>
+    <noscript><p class="message">Enable JavaScript to view checklist results.</p></noscript>
+
+    <section class="summary-grid" id="run-summary" aria-label="Checklist results" hidden>
+      <div class="summary-card" data-status="pass">
+        <div class="summary-heading"><span class="summary-label">Passed</span></div>
+        <div class="summary-count" id="pass-count"></div>
+      </div>
+      <div class="summary-card" data-status="mismatch">
+        <div class="summary-heading"><span class="summary-label">Mismatched</span></div>
+        <div class="summary-count" id="mismatch-count"></div>
+      </div>
+      <div class="summary-card" data-status="inconclusive">
+        <div class="summary-heading"><span class="summary-label">Inconclusive</span></div>
+        <div class="summary-count" id="inconclusive-count"></div>
+      </div>
+    </section>
+
+    <div class="workspace" id="workspace" hidden>
+      <section class="panel" aria-labelledby="cases-heading">
+        <header class="panel-heading"><h2 id="cases-heading">Checklist cases</h2></header>
+        <ul class="case-list" id="case-list"></ul>
+      </section>
+
+      <article class="panel investigation" aria-labelledby="case-name">
+        <header class="investigation-head">
+          <div>
+            <div class="detail-kicker" id="case-status"></div>
+            <h2 id="case-name" tabindex="-1"></h2>
+          </div>
+          <button class="button button-quiet" id="copy-handoff" type="button">Copy handoff</button>
+        </header>
+        <div class="observations" id="observations"></div>
+
+        <section class="evidence-section" aria-labelledby="evidence-heading">
+          <h3 id="evidence-heading">Source evidence</h3>
+          <div class="evidence-stack" id="evidence"></div>
+        </section>
+
+        <section class="next-check" id="next-check" aria-labelledby="next-check-heading" hidden>
+          <h3 id="next-check-heading">Next check</h3>
+          <p id="next-check-text"></p>
+        </section>
+        <p id="copy-status" class="message" role="status" hidden></p>
+        <pre id="handoff-text" class="raw-record" tabindex="0" aria-label="Handoff text" hidden></pre>
+
+        <!-- local-only:start -->
+        <section class="review-panel" aria-labelledby="review-heading">
+          <div class="review-heading">
+            <div>
+              <h3 id="review-heading">Review handoff</h3>
+              <p class="field-hint">Download the checklist report and a separate decision for this case.</p>
+            </div>
+            <button class="button button-quiet" id="download-report" type="button" disabled>Download report</button>
+          </div>
+          <p class="field-hint" id="review-passed-next-check" hidden></p>
+          <form class="review-form" id="review-form" autocomplete="off">
+            <fieldset class="review-fields" id="review-fields" aria-label="Review details" disabled>
+              <div class="run-fields">
+                <div class="run-field">
+                  <label for="reviewer">Reviewer label</label>
+                  <input id="reviewer" type="text" maxlength="120" required>
+                </div>
+                <div class="run-field">
+                  <label for="review-decision">Decision</label>
+                  <select id="review-decision" required>
+                    <option value="">Select a decision</option>
+                    <option value="approve">Approve</option>
+                    <option value="edit">Edit</option>
+                    <option value="reject">Reject</option>
+                  </select>
+                </div>
+              </div>
+              <div class="run-field" id="review-replacement-field" hidden>
+                <label for="review-replacement">Replacement next check</label>
+                <textarea id="review-replacement" rows="2" maxlength="512" disabled></textarea>
+              </div>
+              <div class="run-field">
+                <label for="review-note">Note <span class="field-hint">(optional)</span></label>
+                <textarea id="review-note" rows="2" maxlength="2000"></textarea>
+              </div>
+              <div class="custom-run-actions">
+                <button class="button button-primary" id="download-review" type="submit">Download review</button>
+              </div>
+            </fieldset>
+            <p class="message" id="review-message" role="status" hidden></p>
+          </form>
+        </section>
+        <!-- local-only:end -->
+      </article>
+    </div>
+  </main>
+</body>
+</html>

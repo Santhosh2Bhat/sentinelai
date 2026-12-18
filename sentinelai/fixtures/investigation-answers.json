@@ -1,0 +1,74 @@
+[
+  {
+    "case_id": "enforced-duplicate-end",
+    "status": "pass",
+    "observed": {"snort_result": "block", "connection_result": "blocked"},
+    "evidence_ids": ["r001", "r002"],
+    "acceptable_checks": ["no_action_required"],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true
+  },
+  {
+    "case_id": "detection-in-prevention",
+    "status": "mismatch",
+    "observed": {"snort_result": "would_block", "connection_result": "allowed"},
+    "evidence_ids": ["r002", "r003"],
+    "acceptable_checks": ["verify_inspection_mode", "verify_rule_action"],
+    "acceptable_guidance_ids": ["fmc-77-inspection-mode"],
+    "should_abstain": false
+  },
+  {
+    "case_id": "alert-instead-of-block",
+    "status": "mismatch",
+    "observed": {"snort_result": "alert_only", "connection_result": "allowed"},
+    "evidence_ids": ["r001", "r002"],
+    "acceptable_checks": ["verify_rule_action", "verify_inspection_mode"],
+    "acceptable_guidance_ids": ["fmc-77-inspection-mode"],
+    "should_abstain": false
+  },
+  {
+    "case_id": "missing-end-evidence",
+    "status": "inconclusive",
+    "observed": {"snort_result": "alert_only", "connection_result": "unknown"},
+    "evidence_ids": ["r001", "r002"],
+    "acceptable_checks": ["look_for_connection_end", "verify_connection_logging"],
+    "acceptable_guidance_ids": ["fmc-77-connection-end"],
+    "should_abstain": false
+  },
+  {
+    "case_id": "conflicting-connection-end",
+    "status": "inconclusive",
+    "observed": {"snort_result": "alert_only", "connection_result": "needs_review"},
+    "evidence_ids": ["r001", "r002", "r003"],
+    "acceptable_checks": ["compare_end_actions"],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true
+  },
+  {
+    "case_id": "incomplete-connection-key",
+    "status": "inconclusive",
+    "observed": {"snort_result": "block", "connection_result": "unknown"},
+    "evidence_ids": ["r001"],
+    "acceptable_checks": ["get_connection_identity", "verify_connection_identity"],
+    "acceptable_guidance_ids": ["fmc-77-connection-identity"],
+    "should_abstain": false
+  },
+  {
+    "case_id": "no-in-window-intrusion",
+    "status": "inconclusive",
+    "observed": {},
+    "evidence_ids": [],
+    "acceptable_checks": ["verify_test_coverage"],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true
+  },
+  {
+    "case_id": "repeated-sid-in-window",
+    "status": "inconclusive",
+    "observed": {},
+    "evidence_ids": ["r001", "r002"],
+    "acceptable_checks": ["narrow_test_window"],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true
+  }
+]

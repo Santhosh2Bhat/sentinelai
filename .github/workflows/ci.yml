@@ -1,0 +1,116 @@
+name: SentinelAI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out SentinelAI
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pip check
+
+      - name: Run tests and offline evaluations
+        run: |
+          python -m unittest discover -s tests
+          python -m sentinelai eval
+          python -m sentinelai eval-investigation
+          python -m sentinelai eval-guidance
+
+      - name: Build the demo image
+        run: docker build --tag sentinelai:ci .
+
+      - name: Start the container and verify both bundled samples
+        run: |
+          cleanup() {
+            local status=$?
+            if (( status != 0 )); then
+              docker logs sentinelai-ci >&2 || true
+            fi
+            docker rm --force sentinelai-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          docker run --detach --init --name sentinelai-ci \
+            --read-only --cap-drop=ALL --security-opt=no-new-privileges=true \
+            --memory=256m --pids-limit=128 --health-interval=2s \
+            --publish 127.0.0.1:8000:8000 sentinelai:ci
+
+          timeout 35s bash -eu -c '
+            until [[ "$(docker inspect --format "{{.State.Health.Status}}" sentinelai-ci)" == healthy ]]; do
+              sleep 1
+            done
+          '
+
+          python - <<'PY'
+          import json
+          from subprocess import check_output
+          from urllib.request import ProxyHandler, Request, build_opener
+
+          origin = "http://127.0.0.1:8000"
+          opener = build_opener(ProxyHandler({}))
+          for path in ("/", "/assets/dashboard.css", "/assets/dashboard.js"):
+              with opener.open(origin + path, timeout=4) as response:
+                  if response.status != 200 or not response.read(1):
+                      raise SystemExit(f"Could not load {path}")
+
+          with opener.open(origin + "/v1/samples/branch-rollout", timeout=4) as response:
+              sample = response.read()
+          request = Request(
+              origin + "/v1/checklist-runs?include_evidence=true",
+              method="POST", data=sample, headers={"Content-Type": "application/json"},
+          )
+          with opener.open(request, timeout=4) as response:
+              payload = json.load(response)
+
+          actual = {
+              case["case_id"]: (case["status"], [ref["id"] for ref in case["evidence"]])
+              for case in payload["report"]["cases"]
+          }
+          expected = {
+              "branch-a-prevention": ("mismatch", ["r001", "r002"]),
+              "pilot-detection": ("pass", ["r003", "r004"]),
+              "branch-b-prevention": ("inconclusive", []),
+          }
+          if actual != expected or set(payload["source_records"]) != {"r001", "r002", "r003", "r004"}:
+              raise SystemExit(f"Unexpected bundled sample results: {actual}")
+
+          native = json.loads(check_output([
+              "docker", "exec", "sentinelai-ci", "python", "-m", "sentinelai", "triage",
+              "--file", "examples/ftd-syslog.log", "--input-format", "ftd-syslog", "--alert", "r002",
+              "--expect-snort", "block", "--expect-connection", "blocked", "--json",
+          ], timeout=10))
+          native_check = native["policy_check"]
+          native_observed = {
+              row["field"]: (row["observed"], row["evidence_ids"]) for row in native_check["comparisons"]
+          }
+          if native_check["status"] != "pass" or native_observed != {
+              "snort_result": ("block", ["r002"]), "connection_result": ("blocked", ["r003"]),
+          }:
+              raise SystemExit(f"Unexpected native syslog sample result: {native_observed}")
+          print("Container is healthy. Dashboard assets, normalized sample, and native syslog verdicts and evidence verified.")
+          PY

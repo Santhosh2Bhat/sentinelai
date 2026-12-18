@@ -1,0 +1,53 @@
+{
+  "version": "2026-12-17",
+  "passages": [
+    {
+      "id": "fmc-77-inspection-mode",
+      "release": "7.7",
+      "title": "Snort 3 inspection mode and Would Block",
+      "text": "In Detection mode, a matching Snort 3 Block rule alerts. In Prevention mode, a matching Block rule can block the connection. In FMC 7.7, the Inline Result distinguishes Block from Would Block, and Drop from Would Drop. If enforcement was expected, check the inspection mode and effective rule action deployed on the device at the event time. The reported result alone does not identify which condition caused it.",
+      "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/snort3/snort3-custom-policies/intrusion-policies/t_editing_snort_3_intrusion_policies.html",
+      "source_section": "Edit Snort 3 Intrusion Policies and Rule action logging"
+    },
+    {
+      "id": "fmc-77-connection-end",
+      "release": "7.7",
+      "title": "Connection start and end logging",
+      "text": "A beginning-of-connection event reflects early traffic. An end event can add session details after closure, a timeout, or loss of tracking. If an export has an Allow start but no matching end, review its time range and the connection logging settings for the access control rule or default action. An established session may still be open when events are exported.",
+      "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/admin/770/management-center-admin-77/events-connect-logging.html",
+      "source_section": "Connection logging modes and Logged connections"
+    },
+    {
+      "id": "fmc-77-connection-identity",
+      "release": "7.7",
+      "title": "Correlate an intrusion to its connection",
+      "text": "Link the intrusion and connection records using the complete connection identity: device UUID (DeviceUUID), first packet time (FirstPacketSecond), connection instance ID, and connection counter. A counter can repeat on another device or Snort instance. Nearby event timestamps and the same source or destination address cannot establish this identity by themselves.",
+      "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/Syslogs/fptd_syslog_guide/security-event-syslog-messages.html",
+      "source_section": "Intrusion Event Field Descriptions"
+    },
+    {
+      "id": "fmc-71-inline-result",
+      "release": "7.1",
+      "title": "Interpret Would Have Dropped on FMC 7.1",
+      "text": "In FMC 7.1, Would Have Dropped is a legacy Inline Result for a hypothetical drop. Review the effective rule action to determine its scope. Possible reasons include a passive or inline tap interface, Detection inspection mode, or a connection timeout during Snort inspection.",
+      "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/admin/710/management-center-admin-71-eol/events-intrusion.html",
+      "source_section": "Inline Result"
+    },
+    {
+      "id": "fmc-71-connection-end",
+      "release": "7.1",
+      "title": "Review missing connection end evidence",
+      "text": "A start or beginning event contains what the firewall knew early in a connection. An end event may appear after the session closes or times out. Review connection logging and the export interval when an end event is missing. For traffic handled by the access control default action, the associated intrusion does not automatically cause the connection end to be logged without default action connection logging.",
+      "source_url": "https://www.cisco.com/c/en/us/td/docs/security/secure-firewall/management-center/admin/710/management-center-admin-71-eol/events-connection-logging.html",
+      "source_section": "Connection logging modes and Logged connections"
+    },
+    {
+      "id": "fmc-71-connection-identity",
+      "release": "7.1",
+      "title": "Correlate an intrusion to its connection",
+      "text": "To associate an intrusion event with a connection event, compare the device UUID (DeviceUUID), first packet time (FirstPacketSecond), connection instance ID, and connection counter. Cisco added these syslog fields in release 6.5. Use the full set; a shared counter or IP address alone cannot identify the corresponding connection.",
+      "source_url": "https://www.cisco.com/c/en/us/td/docs/security/firepower/Syslogs/fptd_syslog_guide/security-event-syslog-messages.html",
+      "source_section": "Intrusion Event Field Descriptions"
+    }
+  ]
+}

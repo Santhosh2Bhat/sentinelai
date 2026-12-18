@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!sentinelai/
+!sentinelai/*.py
+!sentinelai/fixtures/
+!sentinelai/fixtures/*.json
+!sentinelai/web/
+!sentinelai/web/index.html
+!sentinelai/web/assets/
+!sentinelai/web/assets/dashboard.css
+!sentinelai/web/assets/dashboard.js
+!examples/
+!examples/policy-checklist.json
+!examples/policy-run.jsonl
+!examples/sentinelai-alerts.jsonl
+!examples/ftd-syslog.log

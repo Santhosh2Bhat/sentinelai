@@ -1,0 +1,78 @@
+name: Publish SentinelAI demo
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sentinelai-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Check out SentinelAI
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install demo dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+
+      - name: Run offline evaluations
+        run: |
+          python -m sentinelai eval
+          python -m sentinelai eval-investigation
+          python -m sentinelai eval-guidance
+
+      - name: Build and inspect the static demo
+        shell: bash
+        run: |
+          python -m sentinelai build-demo --output "$RUNNER_TEMP/sentinelai-pages"
+          python - <<'PY'
+          from os import environ
+          from pathlib import Path
+
+          site = Path(environ["RUNNER_TEMP"]) / "sentinelai-pages"
+          entries = list(site.rglob("*"))
+          expected = {"index.html", "sample-report.json", ".nojekyll", "assets/dashboard.css", "assets/dashboard.js"}
+          files = {entry.relative_to(site).as_posix() for entry in entries if entry.is_file()}
+          if files != expected or any(entry.is_symlink() for entry in entries):
+              raise SystemExit("Static demo contains unexpected files or symbolic links")
+          PY
+
+      - name: Upload the static demo
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/sentinelai-pages
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

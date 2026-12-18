@@ -1,0 +1,76 @@
+{
+  "version": "1",
+  "window": {"start": "2026-12-17T05:00:00Z", "end": "2026-12-17T05:10:00Z"},
+  "cases": [
+    {
+      "expectation": {"id": "enforced-duplicate-end", "device_uuid": "00000000-0000-4000-8000-000000000a01", "sid": 1007311, "expected_snort": "block", "expected_connection": "blocked"},
+      "release": "7.7",
+      "records": [
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:00:00Z", "device_uuid": "00000000-0000-4000-8000-000000000a01", "first_packet_time": "2026-12-17T04:59:58Z", "connection_instance_id": 8, "connection_counter": 9101, "sid": 1007311, "inline_result": "Block"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:00:14Z", "device_uuid": "00000000-0000-4000-8000-000000000a01", "first_packet_time": "2026-12-17T04:59:58Z", "connection_instance_id": 8, "connection_counter": 9101, "action": "Block", "reason": "Intrusion Block"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:00:14Z", "device_uuid": "00000000-0000-4000-8000-000000000a01", "first_packet_time": "2026-12-17T04:59:58Z", "connection_instance_id": 8, "connection_counter": 9101, "action": "Block", "reason": "Intrusion Block"}
+      ]
+    },
+    {
+      "expectation": {"id": "detection-in-prevention", "device_uuid": "00000000-0000-4000-8000-000000000a02", "sid": 1007312, "expected_snort": "block", "expected_connection": "blocked"},
+      "release": "7.7",
+      "records": [
+        {"event_type": "connection_start", "timestamp": "2026-12-17T05:01:00Z", "device_uuid": "00000000-0000-4000-8000-000000000a02", "first_packet_time": "2026-12-17T05:01:00Z", "connection_instance_id": 2, "connection_counter": 9102, "action": "Allow"},
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:01:03Z", "device_uuid": "00000000-0000-4000-8000-000000000a02", "first_packet_time": "2026-12-17T05:01:00Z", "connection_instance_id": 2, "connection_counter": 9102, "sid": 1007312, "inline_result": "Would Block"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:10:20Z", "device_uuid": "00000000-0000-4000-8000-000000000a02", "first_packet_time": "2026-12-17T05:01:00Z", "connection_instance_id": 2, "connection_counter": 9102, "action": "Allow"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:01:20Z", "device_uuid": "00000000-0000-4000-8000-000000000a02", "first_packet_time": "2026-12-17T05:01:00Z", "connection_instance_id": 3, "connection_counter": 9102, "action": "Block"}
+      ]
+    },
+    {
+      "expectation": {"id": "alert-instead-of-block", "device_uuid": "00000000-0000-4000-8000-000000000a03", "sid": 1007313, "expected_snort": "block", "expected_connection": "blocked"},
+      "release": "7.7",
+      "records": [
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:02:05Z", "device_uuid": "00000000-0000-4000-8000-000000000a03", "first_packet_time": "2026-12-17T05:02:00Z", "connection_instance_id": 1, "connection_counter": 9103, "sid": 1007313, "inline_result": "Alert"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:02:44Z", "device_uuid": "00000000-0000-4000-8000-000000000a03", "first_packet_time": "2026-12-17T05:02:00Z", "connection_instance_id": 1, "connection_counter": 9103, "action": "Allow"},
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:02:10Z", "device_uuid": "00000000-0000-4000-8000-000000000a03", "first_packet_time": "2026-12-17T05:02:00Z", "connection_instance_id": 1, "connection_counter": 9103, "sid": 1007399, "inline_result": "Alert"}
+      ]
+    },
+    {
+      "expectation": {"id": "missing-end-evidence", "device_uuid": "00000000-0000-4000-8000-000000000a04", "sid": 1007314, "expected_snort": "alert_only", "expected_connection": "allowed"},
+      "release": "7.7",
+      "records": [
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:03:02Z", "device_uuid": "00000000-0000-4000-8000-000000000a04", "first_packet_time": "2026-12-17T05:03:01Z", "connection_instance_id": 5, "connection_counter": 9104, "sid": 1007314, "inline_result": "Alert"},
+        {"event_type": "connection_start", "timestamp": "2026-12-17T05:03:01Z", "device_uuid": "00000000-0000-4000-8000-000000000a04", "first_packet_time": "2026-12-17T05:03:01Z", "connection_instance_id": 5, "connection_counter": 9104, "action": "Allow"}
+      ]
+    },
+    {
+      "expectation": {"id": "conflicting-connection-end", "device_uuid": "00000000-0000-4000-8000-000000000a05", "sid": 1007315, "expected_snort": "alert_only", "expected_connection": "blocked"},
+      "release": "7.7",
+      "records": [
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:04:03Z", "device_uuid": "00000000-0000-4000-8000-000000000a05", "first_packet_time": "2026-12-17T05:04:00Z", "connection_instance_id": 7, "connection_counter": 9105, "sid": 1007315, "inline_result": "Alert"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:04:28Z", "device_uuid": "00000000-0000-4000-8000-000000000a05", "first_packet_time": "2026-12-17T05:04:00Z", "connection_instance_id": 7, "connection_counter": 9105, "action": "Allow"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:04:31Z", "device_uuid": "00000000-0000-4000-8000-000000000a05", "first_packet_time": "2026-12-17T05:04:00Z", "connection_instance_id": 7, "connection_counter": 9105, "action": "Block with reset"}
+      ]
+    },
+    {
+      "expectation": {"id": "incomplete-connection-key", "device_uuid": "00000000-0000-4000-8000-000000000a06", "sid": 1007316, "expected_snort": "block", "expected_connection": "blocked"},
+      "release": "7.7",
+      "records": [
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:05:06Z", "device_uuid": "00000000-0000-4000-8000-000000000a06", "first_packet_time": "2026-12-17T05:05:04Z", "connection_counter": 9106, "sid": 1007316, "inline_result": "Block"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:05:24Z", "device_uuid": "00000000-0000-4000-8000-000000000a06", "first_packet_time": "2026-12-17T05:05:04Z", "connection_instance_id": 1, "connection_counter": 9106, "action": "Block"}
+      ]
+    },
+    {
+      "expectation": {"id": "no-in-window-intrusion", "device_uuid": "00000000-0000-4000-8000-000000000a07", "sid": 1007317, "expected_snort": "block", "expected_connection": "blocked"},
+      "release": "7.7",
+      "records": [
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:10:00Z", "device_uuid": "00000000-0000-4000-8000-000000000a07", "first_packet_time": "2026-12-17T05:09:58Z", "connection_instance_id": 4, "connection_counter": 9107, "sid": 1007317, "inline_result": "Block"},
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:06:00Z", "device_uuid": "00000000-0000-4000-8000-000000000a07", "first_packet_time": "2026-12-17T05:05:58Z", "connection_instance_id": 4, "connection_counter": 9197, "sid": 1007397, "inline_result": "Block"}
+      ]
+    },
+    {
+      "expectation": {"id": "repeated-sid-in-window", "device_uuid": "00000000-0000-4000-8000-000000000a08", "sid": 1007318, "expected_snort": "block", "expected_connection": "blocked"},
+      "release": "7.7",
+      "records": [
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:07:02Z", "device_uuid": "00000000-0000-4000-8000-000000000a08", "first_packet_time": "2026-12-17T05:07:01Z", "connection_instance_id": 5, "connection_counter": 9108, "sid": 1007318, "inline_result": "Alert"},
+        {"event_type": "intrusion", "timestamp": "2026-12-17T05:07:33Z", "device_uuid": "00000000-0000-4000-8000-000000000a08", "first_packet_time": "2026-12-17T05:07:31Z", "connection_instance_id": 5, "connection_counter": 9118, "sid": 1007318, "inline_result": "Block"},
+        {"event_type": "connection_end", "timestamp": "2026-12-17T05:07:46Z", "device_uuid": "00000000-0000-4000-8000-000000000a08", "first_packet_time": "2026-12-17T05:07:31Z", "connection_instance_id": 5, "connection_counter": 9118, "action": "Block"}
+      ]
+    }
+  ]
+}

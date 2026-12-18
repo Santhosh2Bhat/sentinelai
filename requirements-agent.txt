@@ -1,0 +1,6 @@
+-r requirements.txt
+boto3==1.43.89
+botocore==1.43.89
+langchain-aws==1.7.5
+langgraph==1.2.12
+langsmith==0.14.1

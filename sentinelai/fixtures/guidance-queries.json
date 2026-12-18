@@ -1,0 +1,74 @@
+[
+  {
+    "id": "f77-hypothetical-block",
+    "release": "7.7",
+    "query": "My prevention test produced Would Block in FMC 7.7. What should I check in the deployed inspection settings?",
+    "relevant_ids": ["fmc-77-inspection-mode"]
+  },
+  {
+    "id": "f77-initial-allow",
+    "release": "7.7",
+    "query": "In FMC 7.7 I only have an Allow from when the session opened. Which event should I export to see the recorded outcome after inspection?",
+    "relevant_ids": ["fmc-77-connection-end"]
+  },
+  {
+    "id": "f77-ambiguous-five-tuple",
+    "release": "7.7",
+    "query": "Two FMC 7.7 sessions have the same addresses and ports. What fields should I compare to tell which session belongs to this intrusion?",
+    "relevant_ids": ["fmc-77-connection-identity"]
+  },
+  {
+    "id": "f71-hypothetical-drop",
+    "release": "7.1",
+    "query": "On FMC 7.1 the intrusion says Would Have Dropped. Does that mean the sensor dropped the triggering packet?",
+    "relevant_ids": ["fmc-71-inline-result"]
+  },
+  {
+    "id": "f71-start-without-final",
+    "release": "7.1",
+    "query": "The FMC 7.1 export shows the beginning of a session, but my test is already finished. Where should I look for the firewall's final connection action?",
+    "relevant_ids": ["fmc-71-connection-end"]
+  },
+  {
+    "id": "f71-reused-counter",
+    "release": "7.1",
+    "query": "Two sensors in FMC 7.1 report the same connection counter. What other values do I need to join an intrusion with its connection?",
+    "relevant_ids": ["fmc-71-connection-identity"]
+  },
+  {
+    "id": "f77-simulation-and-outcome",
+    "release": "7.7",
+    "query": "FMC 7.7 says Would Block, and I can see an Allow only on the connection's opening record. What might explain the simulation, and where do I confirm what happened to the session?",
+    "relevant_ids": ["fmc-77-inspection-mode", "fmc-77-connection-end"]
+  },
+  {
+    "id": "f71-correlate-final-action",
+    "release": "7.1",
+    "query": "I need the final action for one FMC 7.1 intrusion. Which connection record gives me that action, and how do I confirm it belongs to this intrusion?",
+    "relevant_ids": ["fmc-71-connection-end", "fmc-71-connection-identity"]
+  },
+  {
+    "id": "f72-unsupported-inline-result",
+    "release": "7.2",
+    "query": "How do I interpret Would Block in the FMC 7.2 intrusion view?",
+    "relevant_ids": []
+  },
+  {
+    "id": "f76-unsupported-correlation",
+    "release": "7.6",
+    "query": "What fields link a connection end record to its intrusion in FMC 7.6?",
+    "relevant_ids": []
+  },
+  {
+    "id": "f77-unrelated-certificate",
+    "release": "7.7",
+    "query": "How do I replace the HTTPS certificate used by the FMC 7.7 management interface?",
+    "relevant_ids": []
+  },
+  {
+    "id": "f71-unrelated-accounts",
+    "release": "7.1",
+    "query": "Where do I reset the password of a local administrator in FMC 7.1?",
+    "relevant_ids": []
+  }
+]

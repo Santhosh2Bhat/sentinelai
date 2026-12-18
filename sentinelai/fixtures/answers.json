@@ -1,0 +1,18 @@
+[
+  {"case_id": "ftd-would-drop", "snort_result": "would_drop", "connection_result": "allowed", "connection_reason": "end_event", "connection_evidence_ids": ["r003"], "related_ids": ["r002", "r003"], "duplicate_records": 0},
+  {"case_id": "ftd-drop", "snort_result": "drop", "connection_result": "allowed", "connection_reason": "end_event", "connection_evidence_ids": ["r002"], "related_ids": ["r002"], "duplicate_records": 0},
+  {"case_id": "ftd-block", "snort_result": "block", "connection_result": "blocked", "connection_reason": "end_event", "connection_evidence_ids": ["r002"], "related_ids": ["r003", "r002"], "duplicate_records": 0},
+  {"case_id": "ftd-partial-block", "snort_result": "partial_block", "connection_result": "blocked", "connection_reason": "end_event", "connection_evidence_ids": ["r002"], "related_ids": ["r002"], "duplicate_records": 0},
+  {"case_id": "ftd-reject", "snort_result": "reject", "connection_result": "blocked", "connection_reason": "end_event", "connection_evidence_ids": ["r002"], "related_ids": ["r002"], "duplicate_records": 0},
+  {"case_id": "ftd-alert-only", "snort_result": "alert_only", "connection_result": "unknown", "connection_reason": "start_only", "connection_evidence_ids": ["r002"], "related_ids": ["r002"], "duplicate_records": 0},
+  {"case_id": "ftd-no-connection", "snort_result": "drop", "connection_result": "unknown", "connection_reason": "no_match", "connection_evidence_ids": [], "related_ids": [], "duplicate_records": 0},
+  {"case_id": "ftd-missing-identity", "snort_result": "would_drop", "connection_result": "unknown", "connection_reason": "missing_identity", "connection_evidence_ids": [], "related_ids": [], "duplicate_records": 0},
+  {"case_id": "ftd-different-device", "snort_result": "alert_only", "connection_result": "unknown", "connection_reason": "no_match", "connection_evidence_ids": [], "related_ids": [], "duplicate_records": 0},
+  {"case_id": "ftd-different-instance", "snort_result": "alert_only", "connection_result": "unknown", "connection_reason": "no_match", "connection_evidence_ids": [], "related_ids": [], "duplicate_records": 0},
+  {"case_id": "ftd-different-first-packet", "snort_result": "alert_only", "connection_result": "unknown", "connection_reason": "no_match", "connection_evidence_ids": [], "related_ids": [], "duplicate_records": 0},
+  {"case_id": "ftd-different-counter", "snort_result": "alert_only", "connection_result": "unknown", "connection_reason": "no_match", "connection_evidence_ids": [], "related_ids": [], "duplicate_records": 0},
+  {"case_id": "ftd-conflicting-end", "snort_result": "alert_only", "connection_result": "needs_review", "connection_reason": "conflicting_end_events", "connection_evidence_ids": ["r002", "r003"], "related_ids": ["r002", "r003"], "duplicate_records": 0},
+  {"case_id": "ftd-duplicate-end", "snort_result": "would_block", "connection_result": "allowed", "connection_reason": "end_event", "connection_evidence_ids": ["r002"], "related_ids": ["r002"], "duplicate_records": 1},
+  {"case_id": "ftd-unsupported-inline-result", "snort_result": "unknown", "connection_result": "allowed", "connection_reason": "end_event", "connection_evidence_ids": ["r002"], "related_ids": ["r002"], "duplicate_records": 0},
+  {"case_id": "ftd-missing-end-action", "snort_result": "would_reject", "connection_result": "unknown", "connection_reason": "missing_or_unsupported_action", "connection_evidence_ids": ["r002"], "related_ids": ["r002"], "duplicate_records": 0}
+]
