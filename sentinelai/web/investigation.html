@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Replay a synthetic SentinelAI investigation, inspect its cited evidence, and review the validated next check.">
+  <title>Investigation replay · SentinelAI</title>
+  <link rel="stylesheet" href="/assets/investigation.css">
+  <script defer src="/assets/investigation.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#replay-heading">Skip to investigation</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">S</span>SentinelAI</a>
+      <a class="back-link" href="./">← Policy verification</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">Evidence, one step at a time</p>
+      <h1 id="page-title">Inside an investigation.</h1>
+      <p class="intro-copy">Follow the tools, inspect the sources, and see how the recorded evidence supports a bounded next check.</p>
+      <p class="recording-banner"><span class="recording-dot" aria-hidden="true"></span>Recorded synthetic investigation — no live AI calls</p>
+      <p id="recording-provenance" class="provenance">Loading recording provenance…</p>
+      <details class="recording-details" id="recording-details" hidden>
+        <summary>Recording details</summary>
+        <dl id="recording-metadata" class="metadata-list"></dl>
+      </details>
+    </section>
+
+    <p id="replay-message" class="message" role="status">Loading recorded investigations…</p>
+    <noscript><p class="message">Enable JavaScript to step through the bundled recording. No model requests are made by this page.</p></noscript>
+
+    <section class="scenario-panel" id="scenario-panel" aria-labelledby="scenario-heading" hidden>
+      <div class="scenario-picker">
+        <label class="eyebrow" for="scenario-select" id="scenario-heading">Choose a scenario</label>
+        <select id="scenario-select" aria-describedby="scenario-question"></select>
+      </div>
+      <p id="scenario-question" class="scenario-question"></p>
+    </section>
+
+    <section id="replay-workspace" class="workspace" aria-label="Recorded investigation" hidden>
+      <aside class="timeline-panel" aria-labelledby="timeline-heading">
+        <div class="timeline-heading"><h2 id="timeline-heading">Investigation path</h2><span id="stage-count" class="small-copy"></span></div>
+        <ol id="tool-timeline" class="timeline"></ol>
+        <p class="timeline-note">Recorded tool outputs and validated conclusions. Step controls only move through this recording.</p>
+      </aside>
+
+      <div class="replay-main">
+        <article class="stage-panel" aria-labelledby="replay-heading">
+          <div class="stage-meta"><span id="stage-label" class="eyebrow"></span><span id="stage-status" class="status-pill"></span></div>
+          <h2 id="replay-heading" tabindex="-1"></h2>
+          <p id="stage-description" class="stage-description"></p>
+          <div id="stage-content" class="stage-content"></div>
+          <nav class="replay-controls" aria-label="Replay controls">
+            <button id="restart-replay" class="button button-text" type="button">↺ Restart</button>
+            <div class="step-controls">
+              <button id="previous-stage" class="button button-secondary" type="button">← Previous</button>
+              <button id="next-stage" class="button button-primary" type="button">Next step →</button>
+            </div>
+          </nav>
+          <p id="stage-announcement" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+        </article>
+
+        <section class="sources-panel" aria-labelledby="sources-heading">
+          <div class="section-heading"><h2 id="sources-heading">Sources seen so far</h2><span id="source-count" class="small-copy"></span></div>
+          <div id="observation-sources" class="source-list"></div>
+        </section>
+
+        <section class="metrics-panel" aria-labelledby="metrics-heading">
+          <div class="section-heading"><h2 id="metrics-heading">Recorded execution</h2><span class="small-copy">From this recording</span></div>
+          <dl id="usage-metrics" class="metrics-grid"></dl>
+          <p id="usage-note" class="small-copy"></p>
+          <details class="execution-details"><summary>Inspect step timings and usage</summary><div id="execution-steps" class="table-scroll"></div></details>
+          <div id="strategy-comparison" class="strategy-comparison" hidden></div>
+        </section>
+
+        <section class="review-panel" aria-labelledby="review-heading">
+          <div class="review-intro"><p class="eyebrow">Your review</p><h2 id="review-heading">Would this handoff help?</h2><p class="small-copy">After the final step, record your own assessment. Feedback downloads to your device; it is never sent from this page. No human review is assumed.</p></div>
+          <form id="replay-review-form" autocomplete="off">
+            <fieldset id="review-fields" disabled>
+              <legend class="visually-hidden">Review this recorded investigation</legend>
+              <div class="review-grid">
+                <div class="field"><label for="review-rating">Your assessment</label><select id="review-rating" required><option value="">Choose an assessment</option><option value="understandable">Understandable</option><option value="useful">Useful for my next check</option><option value="edit">Needs an edit</option><option value="reject">Reject this handoff</option></select></div>
+                <div class="field"><label for="review-seconds">Time spent reviewing <span class="optional">(optional)</span></label><div class="seconds-input"><input id="review-seconds" type="number" min="0" step="any" inputmode="decimal" placeholder="Seconds"><span aria-hidden="true">seconds</span></div></div>
+              </div>
+              <div class="field"><label for="review-note">Note <span class="optional">(optional, up to 1,000 characters)</span></label><textarea id="review-note" rows="3" maxlength="1000" placeholder="What helped, or what would you change?"></textarea></div>
+              <button id="download-replay-review" type="submit" class="button button-primary">Download my feedback ↓</button>
+            </fieldset>
+          </form>
+          <p id="review-status" class="small-copy" role="status">Review is available at the final step.</p>
+        </section>
+      </div>
+    </section>
+    <footer class="page-footer">Synthetic evidence for product evaluation. A supported next check is not a confirmed root cause or a configuration change.</footer>
+  </main>
+</body>
+</html>

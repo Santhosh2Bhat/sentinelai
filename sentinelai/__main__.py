@@ -138,6 +138,8 @@ def print_guidance_metrics(result: dict) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Triage Cisco FTD intrusion and connection events offline.")
     commands = parser.add_subparsers(dest="command", required=True)
+    from sentinelai.adaptive_cli import configure_commands
+    configure_commands(commands)
     commands.add_parser("list", help="List the bundled cases and their provenance")
     alerts = commands.add_parser("alerts", help="Find intrusion records in an export before triage")
     alerts.add_argument("--file", required=True, type=Path, help="FTD event export")
@@ -259,6 +261,9 @@ def main() -> int:
             print(f"{result['passed']}/{result['total']} cases passed")
         return 0 if result["passed"] == result["total"] else 1
     try:
+        from sentinelai.adaptive_cli import COMMANDS, execute
+        if args.command in COMMANDS:
+            return execute(args)
         if args.command == "bench-api":
             from sentinelai.benchmark import run_api_benchmark
 

@@ -125,7 +125,8 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
             )
             files = {path.relative_to(output).as_posix() for path in output.rglob("*") if path.is_file()}
             self.assertEqual(files, {"index.html", "sample-report.json", ".nojekyll",
-                                     "assets/dashboard.css", "assets/dashboard.js"})
+                                     "assets/dashboard.css", "assets/dashboard.js", "investigation.html",
+                                     "adaptive-replays.json", "assets/investigation.css", "assets/investigation.js"})
             html = (output / "index.html").read_text(encoding="utf-8")
             self.assertIn('<body data-mode="static">', html)
             self.assertIn("form-action 'none'", html)

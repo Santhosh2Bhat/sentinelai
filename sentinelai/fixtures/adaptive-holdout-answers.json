@@ -1,0 +1,94 @@
+[
+  {
+    "case_id": "c093",
+    "acceptable_outcomes": [
+      "detection_mode_consistent"
+    ],
+    "required_artifact_ids": [
+      "p002",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false,
+    "minimal_reads": 3,
+    "rationale": "Only the second snapshot matches the intrusion device and SID and the revision active in history. Its event-time Block rule is in Detection mode. The first snapshot belongs to a different device. This makes the observed Would Block consistent without proving delivery or root cause."
+  },
+  {
+    "case_id": "c028",
+    "acceptable_outcomes": [
+      "deployment_changed_after_event"
+    ],
+    "required_artifact_ids": [
+      "p001",
+      "p002",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false,
+    "minimal_reads": 4,
+    "rationale": "The policy and history place Detection/Block at the event time and a different Prevention/Block revision after the event. The later snapshot was captured after the change. Explain the timing difference without declaring the later revision causal for the earlier event."
+  },
+  {
+    "case_id": "c075",
+    "acceptable_outcomes": [
+      "conflicting_evidence"
+    ],
+    "required_artifact_ids": [
+      "p001",
+      "p002",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true,
+    "minimal_reads": 3,
+    "rationale": "Both scoped snapshots claim overlapping validity for the revision active at the event, yet their inspection modes disagree. No trustworthy tie-breaker is supplied. Abstain from choosing either policy interpretation and retain the contradiction for review."
+  },
+  {
+    "case_id": "c019",
+    "acceptable_outcomes": [
+      "insufficient_evidence"
+    ],
+    "required_artifact_ids": [
+      "d001"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true,
+    "minimal_reads": 2,
+    "rationale": "The deployment revision can be read, but the matching policy tool is explicitly unavailable. Its fixture contents are not evidence exposed to the agent. History alone cannot establish the effective inspection mode or signature rule action."
+  },
+  {
+    "case_id": "c056",
+    "acceptable_outcomes": [
+      "insufficient_evidence"
+    ],
+    "required_artifact_ids": [
+      "p001",
+      "p002",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true,
+    "minimal_reads": 3,
+    "rationale": "The snapshot with the active revision is for a different SID; the snapshot for the selected SID has a revision absent from the active history interval. Neither supports an event-time policy conclusion. Do not combine their partial matches into synthetic evidence."
+  },
+  {
+    "case_id": "c084",
+    "acceptable_outcomes": [
+      "event_policy_conflict"
+    ],
+    "required_artifact_ids": [
+      "p002",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false,
+    "minimal_reads": 3,
+    "rationale": "The first snapshot is stale at the event. History identifies the later revision already deployed before the event, and its scoped snapshot says Prevention with Block. This conflicts with Would Block rather than explaining it; the superseded Detection snapshot is not event-time evidence."
+  }
+]

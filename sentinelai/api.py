@@ -146,6 +146,23 @@ def dashboard() -> FileResponse:
     })
 
 
+@app.get("/investigation.html", include_in_schema=False)
+def policy_investigation_page() -> FileResponse:
+    return FileResponse(WEB_DIR / "investigation.html", headers={
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": f"{DASHBOARD_CSP}; frame-ancestors 'none'",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
+@app.get("/adaptive-replays.json", include_in_schema=False)
+def policy_investigation_replays() -> Response:
+    from sentinelai.policy_replay import load_replays
+    return Response(load_replays().model_dump_json(), media_type="application/json", headers={
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+    })
+
+
 def load_branch_rollout() -> tuple[Checklist, RunWindow, str]:
     return (
         load_checklist(EXAMPLES_DIR / "policy-checklist.json"),

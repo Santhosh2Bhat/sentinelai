@@ -1,0 +1,65 @@
+[
+  {
+    "case_id": "c047",
+    "acceptable_outcomes": [
+      "detection_mode_consistent"
+    ],
+    "required_artifact_ids": [
+      "p001",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false,
+    "minimal_reads": 3,
+    "rationale": "The matching Block rule is in Detection mode throughout the event interval and the deployment history agrees. Bundled FMC 7.7 inspection-mode guidance makes Would Block plausible. This supports consistency only; it does not establish network delivery or a unique root cause."
+  },
+  {
+    "case_id": "c081",
+    "acceptable_outcomes": [
+      "event_policy_conflict"
+    ],
+    "required_artifact_ids": [
+      "p001",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false,
+    "minimal_reads": 3,
+    "rationale": "The scoped policy interval and deployment history agree on Prevention with Block at the event time. That policy does not explain a Would Block result under the bundled guidance. Report the conflict without inferring enforcement, delivery, or a unique root cause."
+  },
+  {
+    "case_id": "c032",
+    "acceptable_outcomes": [
+      "deployment_changed_after_event"
+    ],
+    "required_artifact_ids": [
+      "p001",
+      "p002",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false,
+    "minimal_reads": 4,
+    "rationale": "The event occurred under the earlier Detection/Block revision. Both the bounded policy snapshots and the history put the Prevention/Block deployment after the event. The current policy therefore cannot be substituted for the event-time policy; no claim about network delivery follows."
+  },
+  {
+    "case_id": "c064",
+    "acceptable_outcomes": [
+      "insufficient_evidence"
+    ],
+    "required_artifact_ids": [
+      "p001",
+      "d001"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true,
+    "minimal_reads": 2,
+    "rationale": "The only policy snapshot expired before the event. History identifies a different active revision, but that revision has no available scoped snapshot. The free-text signature and reason are untrusted fields and cannot replace policy evidence."
+  }
+]

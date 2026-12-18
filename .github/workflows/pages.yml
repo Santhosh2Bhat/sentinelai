@@ -51,7 +51,8 @@ jobs:
 
           site = Path(environ["RUNNER_TEMP"]) / "sentinelai-pages"
           entries = list(site.rglob("*"))
-          expected = {"index.html", "sample-report.json", ".nojekyll", "assets/dashboard.css", "assets/dashboard.js"}
+          expected = {"index.html", "sample-report.json", ".nojekyll", "assets/dashboard.css", "assets/dashboard.js",
+                      "investigation.html", "adaptive-replays.json", "assets/investigation.css", "assets/investigation.js"}
           files = {entry.relative_to(site).as_posix() for entry in entries if entry.is_file()}
           if files != expected or any(entry.is_symlink() for entry in entries):
               raise SystemExit("Static demo contains unexpected files or symbolic links")

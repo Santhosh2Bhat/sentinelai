@@ -1,8 +1,10 @@
 # SentinelAI
 
-SentinelAI checks Cisco Secure Firewall Threat Defense (FTD) events against expected behavior. It verifies one intrusion or a saved checklist and reports the Snort 3 result, the matching connection action, and the evidence behind each verdict.
+SentinelAI checks Cisco Secure Firewall Threat Defense (FTD) events against expected behavior. It reports the Snort 3 result and matching connection action with source evidence. An optional adaptive policy investigation reads deployed policy snapshots, deployment history, and Cisco guidance to check what can explain the recorded result.
 
-[Public synthetic demo](https://santhosh2bhat.github.io/sentinelai/) · [Source repository](https://github.com/Santhosh2Bhat/sentinelai) · [Historical container and CI run](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264)
+The original rules and bounded LangGraph workflow remain available as baselines. The new policy investigator uses an explicit Python state loop with at most five model calls and four evidence reads. [Adaptive investigation and recovery](#investigate-deployed-policy-with-adaptive-tool-reads) · [Architecture](docs/sentinelai/ARCHITECTURE.md)
+
+[Public synthetic demo](https://santhosh2bhat.github.io/sentinelai/) · [Source repository](https://github.com/Santhosh2Bhat/sentinelai) · [Release history](https://github.com/Santhosh2Bhat/sentinelai/releases) · [Historical container and CI run](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264)
 
 ## Run Phase 1 locally
 
@@ -118,7 +120,9 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory public-demo
 
 Open the preview and select a case or an evidence link such as **View r001**. The build uses the same Python rules and evidence as the local API to generate the bundled synthetic report. The browser loads the results directly from the build, which can be deployed to a GitHub Pages project site. [Local preview](http://127.0.0.1:8000/) · [GitHub Pages project sites](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#types-of-github-pages-sites)
 
-The [Publish SentinelAI demo workflow](.github/workflows/pages.yml) builds and checks those five static files, then deploys them to GitHub Pages when manually dispatched from the repository's default branch. Configure the repository's Pages source as **GitHub Actions**. Its deployment job reports the published URL.
+The build also includes `/investigation.html`, an investigation replay with step controls, source citations, recorded usage, and a fixed-collector comparison when present in the recording. It makes no live model calls. At the final step, a reviewer can choose an assessment and download feedback locally; the page sends no feedback to a server. The assessment starts blank and records no human review until someone chooses it. [Local replay](http://127.0.0.1:8000/investigation.html)
+
+The [Publish SentinelAI demo workflow](.github/workflows/pages.yml) builds and checks the static artifact, then deploys it to GitHub Pages when manually dispatched from the repository's default branch. Configure the repository's Pages source as **GitHub Actions**. Its deployment job reports the published URL.
 
 ## Run the tests
 
@@ -176,7 +180,58 @@ Hybrid search filters by FMC release, adds passages above a cosine similarity cu
 
 The latest comparison uses the cached pinned MiniLM model and the unchanged synthetic query set. Both methods recover all required passages, and keyword retrieval returns fewer irrelevant passages. The investigation agent uses keyword retrieval by default. Earlier keyword misses were addressed by recognizing final connection actions as end-of-connection terminology and using specific passage-heading overlap.
 
+## Investigate deployed policy with adaptive tool reads
+
+The adaptive policy investigator is the v0.2.0 development workflow. A selected normalized event is loaded before the model starts. The model sees a catalog of artifact IDs, kinds, and revision identifiers; policy values appear only after a read. After each result, it chooses the next policy snapshot, deployment history, release-filtered guidance search, or finish action. The application supplies no precomputed route.
+
+```bash
+python3 -m pip install -r requirements-agent.txt
+mkdir -m 700 -p .sentinel-runs
+python3 -m sentinelai investigate-policy --example c047 \
+  --run-state .sentinel-runs/c047.sqlite3 --inference-scope global --json
+```
+
+This command uses metered Bedrock inference. The loop allows at most four reads and five model calls including finish. Python checks device and SID scope, snapshot validity at the relevant time, the revision active in deployment history, guidance support, and citations. It requires the most specific supported outcome and preserves uncertainty when evidence is missing or contradictory. A finding that policy is consistent with a hypothetical action does not establish network delivery or a unique root cause. This loop is implemented in Python; the earlier `investigate` command below retains LangGraph.
+
+For your own approved inputs, replace `--example` with all of `--checklist`, `--file`, `--start`, `--end`, `--case-id`, `--release`, and `--context`. The context file supplies typed policy snapshots and deployment histories; its [contract](sentinelai/policy_context.py) is separate from the event export. `--input-format ftd-syslog` selects the supported native importer. Use a new `--run-state` for a fresh investigation.
+
+### Resume or reconcile a policy investigation
+
+Repeat the same investigation command with `--resume`. A completed run returns its saved result without another provider request; an interrupted run continues only when its journal state permits it and its input/model fingerprint matches.
+
+```bash
+python3 -m sentinelai policy-run-status --run-state .sentinel-runs/c047.sqlite3
+python3 -m sentinelai investigate-policy --example c047 \
+  --run-state .sentinel-runs/c047.sqlite3 --inference-scope global --resume --json
+```
+
+`policy-run-status` returns operational metadata only. The private SQLite journal uses owner-only permissions, compare-and-swap leases, saved tool actions, and an attempt record written before each provider request. If the process stops while a provider request is in flight, the response and charge may be unknown. Normal resume blocks that state. After reconciling it, an operator can explicitly acknowledge a possible repeated call and charge:
+
+```bash
+python3 -m sentinelai recover-policy-run --run-state .sentinel-runs/c047.sqlite3 \
+  --acknowledge-possible-repeat --note 'Reviewed the interrupted request; accept a possible repeat.'
+```
+
+Recovery records the acknowledgement; a subsequent explicit `investigate-policy ... --resume` continues the run. The journal does not guarantee exactly-once provider execution. Keep it in a private local directory because it contains the scoped investigation state.
+
+### Evaluate adaptive reads against a fixed collector
+
+```bash
+python3 -m sentinelai eval-policy --suite dev --json
+python3 -m sentinelai eval-policy --suite dev --bedrock --require-quality \
+  --model opus-5.5 --inference-scope global \
+  --run-directory .sentinel-runs/dev-comparison --json
+```
+
+Without `--bedrock`, the evaluator uses the observable-only `ReferencePolicyModel` and reports `execution: offline_reference`. That mode checks contracts and scoring locally; it supplies no LLM-quality evidence. The live comparison gives both strategies the same event, artifact sources, guidance, verifier, and four-read budget. The fixed collector reads the available artifacts and guidance within that budget, then makes one drafting call. The adaptive loop chooses each read from earlier observations and can spend up to five model calls. Report supported outcomes, evidence coverage, abstentions, fallbacks, reads, latency, usage coverage, and tokens for both paths; a fixed collector may perform better.
+
+The new frozen dataset contains four development and six held-out synthetic cases with separate answer keys. It was agent-authored and reviewed by its author before implementation validation; it has no independent human review. Use `--suite holdout` only after development validation and an implementation freeze. Add `--adaptive-only` to omit the paired collector, or a new `--run-directory` to retain fresh journals. `--require-quality` fails the selected execution when outcome, evidence, or abstention checks fail; an offline reference pass is still an offline result. [Provenance, hashes, and validation status](docs/sentinelai/PLAN.md#release-evidence-and-remaining-validation)
+
+The replay page identifies its recording source. A recording marked `offline_reference` demonstrates the local controller; only a captured Bedrock execution supplies real-model trace evidence. Playback itself makes no inference requests. Human usefulness remains unmeasured until an owner self-test or external analyst session is actually recorded.
+
 ## Investigate a case with Claude on AWS Bedrock
+
+This section documents the original v0.1 bounded LangGraph workflow. Its two-call limit, checkpoint format, and measurements are separate from `investigate-policy`.
 
 The optional agent defaults to Claude Opus 5.5 (`--model opus-5.5`) through `ChatBedrockConverse` from `us-east-1`. The default `--inference-scope us` selects `us.anthropic.claude-opus-5-5`, which can route requests within supported US Regions. For an account approved for global inference, `--inference-scope global` selects `global.anthropic.claude-opus-5-5`. Global inference can process model input and output in supported AWS commercial Regions worldwide. [AWS Opus 5.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-5.html) · [Global inference routing](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
 
@@ -219,6 +274,8 @@ SQLite claims a checkpoint before drafting so only one resume can use that file.
 
 ## Compare rules, fixed lookup and model-selected lookup
 
+These commands and the eight-case results below belong to the original v0.1 workflow. Use `eval-policy` for the new four-case development and six-case held-out policy investigation.
+
 ```bash
 python3 -m sentinelai eval-investigation --suite regression
 python3 -m sentinelai eval-investigation --suite audit
@@ -236,9 +293,11 @@ The report shows next-check accuracy, citation support, abstentions, fallbacks, 
 
 Use only the bundled synthetic cases for global inference. `--inference-scope global` requires `--bedrock`; Bedrock calls are metered under the configured AWS profile. A credential or access failure stops further calls while rules still cover the full set. The answer key stays local. Token usage is measured; AWS billing is separate.
 
-### Current workflow comparison
+<a id="current-workflow-comparison"></a>
 
-The final December 18 run of each suite used `global.anthropic.claude-opus-5-5`, the pinned dependencies, and the current guidance-routing guard. Both strict commands exited 0. Rules and both Claude paths scored 8/8 findings, evidence, and next checks in each suite, with zero unsupported assisted citations.
+### Historical v0.1 workflow comparison
+
+The final December 18 v0.1 run of each suite used `global.anthropic.claude-opus-5-5`, the pinned dependencies, and that workflow’s guidance-routing guard. Both strict commands exited 0. Rules and both Claude paths scored 8/8 findings, evidence, and next checks in each suite, with zero unsupported assisted citations.
 
 | Suite | Claude path | Correct assisted checks | Correct deferrals | Model calls with usage | Input / output tokens | Median case latency |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -249,7 +308,7 @@ The final December 18 run of each suite used `global.anthropic.claude-opus-5-5`,
 
 All 30 model calls reported usage. The regression paths each returned four intentional rules deferrals, and the audit paths each returned two; those cases made no model calls. Latencies include those deferrals. Model-selected lookup matched fixed lookup and rules on these known synthetic cases, used twice the model calls, and roughly doubled median case latency. This run establishes no recommendation-quality advantage for the extra lookup decision and no measured analyst benefit.
 
-The first December 18 candidate with supported local checks failed the strict gate on both suites: fixed lookup scored 8/8 next checks, while model-selected lookup scored 6/8. The selected path used generic record review for two policy cases per suite rather than retrieving the required guidance. Findings and evidence stayed 8/8 and unsupported assisted citations stayed at zero. Those failed attempts are part of the development record; safety preservation alone did not satisfy the quality gate.
+The first December 18 v0.1 candidate with supported local checks failed the strict gate on both suites: fixed lookup scored 8/8 next checks, while model-selected lookup scored 6/8. The selected path used generic record review for two policy cases per suite rather than retrieving the required guidance. Findings and evidence stayed 8/8 and unsupported assisted citations stayed at zero. Those failed attempts are part of the development record; safety preservation alone did not satisfy the quality gate.
 
 ### Historical Opus 5.5 comparison at `da8c9d7`
 

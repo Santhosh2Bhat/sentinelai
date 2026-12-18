@@ -40,6 +40,7 @@ jobs:
           python -m sentinelai eval
           python -m sentinelai eval-investigation
           python -m sentinelai eval-investigation --suite audit
+          python -m sentinelai eval-policy --suite dev --require-quality
           python -m sentinelai eval-guidance
 
       - name: Verify the next-check regression gate
@@ -136,7 +137,9 @@ jobs:
 
           origin = "http://127.0.0.1:8000"
           opener = build_opener(ProxyHandler({}))
-          for path in ("/", "/assets/dashboard.css", "/assets/dashboard.js"):
+          for path in ("/", "/assets/dashboard.css", "/assets/dashboard.js",
+                       "/investigation.html", "/assets/investigation.css", "/assets/investigation.js",
+                       "/adaptive-replays.json"):
               with opener.open(origin + path, timeout=4) as response:
                   if response.status != 200 or not response.read(1):
                       raise SystemExit(f"Could not load {path}")

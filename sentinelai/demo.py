@@ -5,6 +5,7 @@ from pathlib import Path
 from sentinelai.api import DASHBOARD_CSP, WEB_DIR, load_branch_rollout, with_source_records
 from sentinelai.checklist import run_checklist
 from sentinelai.records import InputError, parse_log
+from sentinelai.policy_replay import REPLAY_ASSETS, load_replays, public_replay_html
 
 
 LOCAL_ONLY_BLOCK = re.compile(
@@ -42,7 +43,10 @@ def build_demo(output: Path) -> None:
         "index.html": public_html().encode("utf-8"),
         "sample-report.json": (report.model_dump_json(indent=2) + "\n").encode("utf-8"),
         ".nojekyll": b"",
+        "investigation.html": public_replay_html(DASHBOARD_CSP).encode("utf-8"),
+        "adaptive-replays.json": (load_replays().model_dump_json(indent=2) + "\n").encode("utf-8"),
         **{asset: (WEB_DIR / asset).read_bytes() for asset in ASSETS},
+        **{asset: (WEB_DIR / asset).read_bytes() for asset in REPLAY_ASSETS},
     }
 
     # An exclusive new directory prevents an export from overwriting a site or a symlink.

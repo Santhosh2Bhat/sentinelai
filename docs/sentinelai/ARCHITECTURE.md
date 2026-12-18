@@ -1,6 +1,6 @@
 # SentinelAI architecture and workflow
 
-SentinelAI helps a security analyst review one Cisco Secure Firewall Threat Defense (FTD) intrusion event. It shows the Snort 3 Inline Result and the associated connection end action as separate findings. The handoff cites each source record, identifies gaps, and suggests a next check.
+SentinelAI helps a security analyst review one Cisco Secure Firewall Threat Defense (FTD) intrusion event. It shows the Snort 3 Inline Result and the associated connection end action as separate findings. The handoff cites each source record, identifies gaps, and suggests a next check. The adaptive policy workflow can also read event-time policy snapshots and deployment history before proposing an explanation supported by Cisco guidance.
 
 ## 1. System overview
 
@@ -18,13 +18,16 @@ flowchart LR
     REPORT --> REVIEW[Analyst reviews and downloads handoff decision]
     REPORT --> VERIFY[Compare supplied expectations]
     VERIFY --> REVIEW
-    VERIFY -.-> AGENT[Optional LangGraph CLI agent]
+    VERIFY -.-> AGENT[Original bounded LangGraph agent]
+    VERIFY -.-> POLICY[Adaptive Python policy loop]
+    EXPORTS[Policy snapshots and deployment history] -.-> POLICY
+    POLICY -.-> MODEL
     AGENT -.-> MODEL[Claude on AWS Bedrock]
     MODEL -.-> CHECK[Validate suggestions and evidence references]
     CHECK -.-> REVIEW
 ```
 
-The solid path shows the rules workflow. The CLI supports manual triage, bundled cases, and saved checklists. The local FastAPI endpoint runs a checklist against a submitted export using the same Python core as the CLI. The local screen uses that endpoint to review a bundled or user-supplied run. The dotted path shows the optional CLI investigation.
+The solid path shows the rules workflow. The CLI supports manual triage, bundled cases, and saved checklists. The local FastAPI endpoint runs a checklist against a submitted export using the same Python core as the CLI. The local screen uses that endpoint to review a bundled or user-supplied run. The dotted paths show two optional CLI investigations: the original bounded LangGraph handoff and the adaptive policy loop.
 
 | Component | Responsibility | Status |
 |---|---|---|
@@ -34,9 +37,12 @@ The solid path shows the rules workflow. The CLI supports manual triage, bundled
 | **Assessment** | Interprets the Inline Result and recorded connection action separately. Returns evidence and a next check in a typed report. | Implemented in [triage.py](../../sentinelai/triage.py). |
 | **Policy check and checklist** | Compare expected outcomes with observed evidence. A checklist selects each intrusion by device UUID, signature ID, and test window. | Implemented in [policy.py](../../sentinelai/policy.py) and [checklist.py](../../sentinelai/checklist.py). |
 | **Interface** | The CLI lists records, runs triage or a checklist, and prints text or JSON. The local screen submits checklist runs and lets an analyst approve, edit, or reject a recommendation. It downloads the source report and a decision bound to the report's exact bytes by SHA-256. | [CLI](../../sentinelai/__main__.py) · [Local API](../../sentinelai/api.py) · [Investigation screen](../../sentinelai/web/index.html) · [Shared review validator](../../sentinelai/review.py) |
-| **Agent** | Defaults to Claude Opus 5.5 on AWS Bedrock and one read-only lookup to select a next check with citations. Haiku 4.5 remains an explicit budget or historical option. | [Investigation workflow](../../sentinelai/investigation.py) · [Bedrock adapter](../../sentinelai/bedrock_model.py) |
+| **Original LangGraph agent** | One read-only lookup followed by a cited next check; at most two model calls. Retained as the v0.1 baseline. | [Investigation workflow](../../sentinelai/investigation.py) · [Bedrock adapter](../../sentinelai/bedrock_model.py) |
+| **Adaptive policy investigator** | An explicit Python state loop chooses reads after observing earlier results; at most four reads and five model calls including finish. A verifier checks scope, time, revision, guidance, and the proposed outcome. | [Adaptive engine](../../sentinelai/adaptive_investigation.py) · [Policy context contract](../../sentinelai/policy_context.py) |
+| **Policy run journal** | Persists scoped state, selected tool actions, write-ahead provider attempts, leases, and results in private SQLite files; explicit reconciliation handles uncertain requests. | [Journal](../../sentinelai/adaptive_run_store.py) · [CLI](../../sentinelai/adaptive_cli.py) |
+| **Investigation replay** | Steps through a recorded synthetic run, exposes sources and usage, and downloads a reviewer’s chosen feedback locally. Playback makes no model calls or feedback writes to a server. | [Replay page](../../sentinelai/web/investigation.html) · [Recording builder](../../sentinelai/policy_replay.py) |
 | **MCP** | A local stdio client reads normalized evidence from one case selected at startup. The same scope check applies to the agent and the MCP tool. | [Server](../../sentinelai/mcp_server.py) and [shared case lookup](../../sentinelai/case_evidence.py). |
-| **Evaluator** | Scores rules findings and citations, guidance retrieval, and the fixed-lookup and model-selected investigation paths against separate answer keys. | [Rules evaluation](../../sentinelai/cases.py) · [Guidance evaluation](../../sentinelai/guidance.py) · [Investigation evaluation](../../sentinelai/investigation_eval.py) |
+| **Evaluator** | Scores rules, guidance, original handoffs, and the new fixed-collector/adaptive policy comparison against separate answer keys. Offline reference execution is labeled separately from Bedrock quality. | [Rules](../../sentinelai/cases.py) · [Guidance](../../sentinelai/guidance.py) · [Original investigation](../../sentinelai/investigation_eval.py) · [Policy evaluation](../../sentinelai/adaptive_evaluation.py) |
 
 Follow the [code walkthrough](README.md#code-walkthrough) from the input contract through the report and HTTP response.
 
@@ -85,6 +91,8 @@ Show why the report for `r001` can say `Would drop` and `Allow` at the same time
 
 ## 3. Where the AI fits
 
+### Original v0.1 LangGraph workflow
+
 The LangGraph workflow starts from a selected checklist result. Its Bedrock requests include verified comparison fields and permitted evidence IDs. A lookup can add a record type or a public Cisco passage. The local report retains the case label and source locations. The exact timestamps stay in the source records. Python owns the baseline result, and the graph records each step's status and elapsed time.
 
 The default `--model opus-5.5` uses `us.anthropic.claude-opus-5-5`; explicit global scope uses `global.anthropic.claude-opus-5-5`. Opus uses adaptive thinking at medium effort with a 4,096-token output cap including reasoning. Its lookup call uses automatic tool choice, and its handoff uses native JSON schema output. The adapter allows 120 seconds for a response and disables SDK retries. `--model haiku-4.5` retains the existing dated Haiku profiles for budget comparisons. Reproducing historical measurements also requires their workflow commit and dependencies. [AWS Opus 5.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-5.html)
@@ -95,6 +103,32 @@ The default `--model opus-5.5` uses `us.anthropic.claude-opus-5-5`; explicit glo
 4. If the model is unavailable or returns an invalid suggestion, the application returns the baseline report. Refusals, rejected completions, and token-limit responses discard the partial answer. The workflow never automatically downgrades the model. A human reviews the result in either path.
 
 The experiment asks whether adaptive checks or a clearer handoff save an analyst time. Application code owns the findings from the logs. Log text is treated as data, and the agent's tools are limited to read-only lookups. Native schema output still passes the same strict local handoff and evidence validation. The CLI can save a local SQLite checkpoint after a successful lookup and resume at drafting with matching inputs, model, and inference scope. Workflow fingerprint version 2 rejects checkpoints from the earlier handoff flow. A redacted trace reports step timing, model attempts, and provider-reported token usage. Signature and reason free text are excluded from model inputs and tool results; audit canaries verify that boundary. [Checkpoint and trace commands](../../README.md#investigate-a-case-with-claude-on-aws-bedrock)
+
+### Adaptive deployed-policy loop
+
+`investigate-policy` uses an explicit bounded Python state loop. It does not use LangGraph. The selected normalized event and deterministic comparisons are preloaded; the artifact catalog initially exposes only IDs, kinds, and revision identifiers. It learns policy values from tool responses and chooses its next action after each observation. No route or policy conclusion is precomputed for it.
+
+```mermaid
+flowchart LR
+    EVENT[Preloaded normalized event] --> CHOOSE[Model chooses next action]
+    CATALOG[Artifact catalog] --> CHOOSE
+    CHOOSE --> READ[Read policy or history / search guidance]
+    READ --> OBS[Validate and append observation]
+    OBS --> CHOOSE
+    CHOOSE --> FINISH[Propose outcome and citations]
+    FINISH --> VERIFY[Python verifies support and specificity]
+    VERIFY --> HANDOFF[Validated handoff or visible fallback]
+    JOURNAL[Private journal: leases, actions, attempts, results] -.-> CHOOSE
+    JOURNAL -.-> READ
+```
+
+The state permits four read operations and at most five model calls including finish. Policy snapshots contain device UUID, SID, revision, capture time, validity interval, inspection mode, and effective rule action. Deployment histories contain ordered effective times and revisions for one device. IDs and types are validated locally; unknown metadata is rejected. Signature and reason free text are excluded from model inputs and tool results.
+
+The verifier requires matching device/SID scope and a policy interval that covers the relevant time. Deployment history must support the active revision. Interpretations of policy and hypothetical Inline Results require release-matched Cisco guidance. The proposed outcome must be the most specific supported result: consistency, event/policy conflict, a deployment change after the event, insufficient evidence, or contradictory evidence. Stale, unavailable, or partially matching artifacts cannot be combined into an invented policy. These conclusions preserve the distinction between recorded action, plausible explanation, network delivery, and root cause.
+
+The fixed collector uses the same preloaded event, source artifacts, guidance, read budget, and verifier. It collects within four reads and makes one drafting call. The adaptive path may avoid unnecessary reads, but spends a model call on each decision; the comparison measures that tradeoff rather than assuming an advantage.
+
+The policy journal uses owner-only SQLite files, input/model fingerprints, compare-and-swap leases, persisted tool actions, and provider-attempt records written before invocation. Completed runs can return their cached result, and permitted interrupted runs can continue with `--resume`. An interrupted provider call may have executed and incurred a charge even when no reply was saved. The journal blocks ordinary resume in that uncertain state; `recover-policy-run --acknowledge-possible-repeat --note ...` records operator reconciliation, and a subsequent explicit resume may repeat the call. This is recoverable local state, without an exactly-once provider guarantee. [Commands](../../README.md#resume-or-reconcile-a-policy-investigation)
 
 ## 4. How it is evaluated
 
@@ -107,11 +141,11 @@ flowchart LR
     SCORE --> RESULTS[Case results and failure analysis]
 ```
 
-The current baseline passes all 16 bundled synthetic cases. The scorer checks the reported Inline Result, connection outcome and reason, selected and related record IDs, citations, and duplicate count. Cases cover hypothetical and enforced IPS actions, missing or conflicting end evidence, and near matches on the connection key. [Cases](../../sentinelai/fixtures/cases.json) · [Answer key](../../sentinelai/fixtures/answers.json)
+The original rules baseline passes all 16 bundled synthetic triage cases. The scorer checks the reported Inline Result, connection outcome and reason, selected and related record IDs, citations, and duplicate count. Cases cover hypothetical and enforced IPS actions, missing or conflicting end evidence, and near matches on the connection key. [Cases](../../sentinelai/fixtures/cases.json) · [Answer key](../../sentinelai/fixtures/answers.json)
 
-The investigation evaluator selects `--suite regression` (default) or `--suite audit`, each with eight synthetic checklist cases and a separate answer key. The audit cases were separately agent-authored, with hashes frozen before the first run. They found a request-scope bug: rules next checks scored 7/8 before repair and 8/8 afterward, while findings and evidence remained 8/8. These repaired cases are now regression coverage, without external human review. [Provenance and hashes](PLAN.md#release-evidence-and-remaining-validation)
+The original v0.1 investigation evaluator selects `--suite regression` (default) or `--suite audit`, each with eight synthetic checklist cases and a separate answer key. The audit cases were separately agent-authored, with hashes frozen before the first run. They found a request-scope bug: rules next checks scored 7/8 before repair and 8/8 afterward, while findings and evidence remained 8/8. These repaired cases are now regression coverage, without external human review. [Provenance and hashes](PLAN.md#release-evidence-and-remaining-validation)
 
-The CLI always gates rules findings, evidence, and next checks. Assisted results must preserve those findings and have supported citations. `--require-quality` requires `--bedrock` and also requires correct supported assistance for every actionable case and correct abstention on each labeled deferral. A fallback on an actionable case cannot satisfy that stricter gate. The report includes suite, dataset and answer-key hashes, per-case timing, usage coverage, and traces. The final strict global Opus runs passed both suites: each path scored 8/8 findings, evidence, and next checks per suite, with zero unsupported assisted citations. Regression assistance scored 4/4 with 4/4 correct deferrals; audit assistance scored 6/6 with 2/2 correct deferrals. All 30 calls reported usage. Model-selected lookup doubled calls without improving these synthetic scores. [Current live usage and latency](../../README.md#current-workflow-comparison)
+The original `eval-investigation` CLI always gates rules findings, evidence, and next checks. Assisted results must preserve those findings and have supported citations. `--require-quality` requires `--bedrock` and also requires correct supported assistance for every actionable case and correct abstention on each labeled deferral. A fallback on an actionable case cannot satisfy that stricter gate. The report includes suite, dataset and answer-key hashes, per-case timing, usage coverage, and traces. The final strict global Opus runs of that v0.1 workflow passed both suites: each path scored 8/8 findings, evidence, and next checks per suite, with zero unsupported assisted citations. Regression assistance scored 4/4 with 4/4 correct deferrals; audit assistance scored 6/6 with 2/2 correct deferrals. All 30 calls reported usage. Model-selected lookup doubled calls without improving these synthetic scores. [Historical v0.1 live usage and latency](../../README.md#current-workflow-comparison)
 
 The earlier global Opus workflow at `da8c9d7` scored 4/8 next checks in both Claude paths, including two rules fallbacks each, and 2/6 assisted next checks. It restricted four incomplete or conflicting cases to generic record review. The still earlier Haiku workflow at `293c7df` scored 4/8 and 6/8 including fallbacks, and 2/6 and 0/2 assisted next checks. The model change alone did not fix that workflow. Current code adds supported local candidates, request-scoped recommendations, and explicit deferral. Historical numbers and workflow links remain in the [README](../../README.md#historical-opus-55-comparison-at-da8c9d7); choosing an old model on new code does not reproduce them. Analyst usefulness remains unmeasured.
 
@@ -119,16 +153,20 @@ The CI regression drill changes one next-check return in a temporary package cop
 
 Release-filtered keyword retrieval passes all 12 labeled queries, with the full requested passages found for all eight answerable queries and four correct abstentions. The optional offline hybrid comparison uses the same cases. [Guidance evaluation](../../README.md#retrieve-cisco-guidance)
 
+The new `eval-policy` dataset has four development cases and six held-out cases, each with a separate answer key frozen before adaptive implementation validation. The cases were agent-authored from the existing contracts and bundled public Cisco corpus, reviewed by their author, and have no independent human review. The held-out key stays outside implementation work until development validation and an implementation freeze. [Hashes and provenance](PLAN.md#release-evidence-and-remaining-validation)
+
+Without `--bedrock`, `eval-policy` runs the observable-only `ReferencePolicyModel` and labels the report `offline_reference`. That validates contracts and scoring, not LLM quality. With Bedrock it compares supported outcomes, required evidence, correct abstentions, fallback behavior, reads, latency, reported tokens, and usage coverage for fixed collection and adaptive selection. Both paths share source access and read limits. `--require-quality` rejects outcome, evidence, or abstention failures in the selected execution; a provider fallback cannot substitute for a supported answer. New live policy results are separate from the original eight-case results above.
+
 ## 5. Deployment and data
 
 | Where | What runs | Data |
 |---|---|---|
-| **Local today** | Python CLI, evaluators, FastAPI checklist and review endpoints, and the investigation screen. | Run the bundled sample or submit normalized JSON or supported FTD syslog. The API returns reports and reviews without retaining uploads or run history. |
+| **Local today** | Python CLI, evaluators, FastAPI checklist and review endpoints, and both screens. | API uploads and reviews remain request-local. Adaptive CLI runs retain scoped state in their explicitly selected private journals. |
 | **Optional Bedrock investigation** | The CLI invokes Opus 5.5 by default from `us-east-1`. The US inference profile is the default; `--inference-scope global` selects the global profile for accounts approved for it. Haiku 4.5 requires explicit model selection. AWS IAM controls access and the account pays for inference. | Use only bundled synthetic evidence for the global demo and evaluation. US scope routes within supported US Regions; global scope can process model input and output in supported AWS commercial Regions worldwide. [AWS routing documentation](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html) |
 | **Local Docker demo** | The Docker recipe packages the dashboard, API, and offline rules CLI. A health check serves the bundled sample, and the launch command publishes to host loopback. | Local imports and bundled synthetic cases. |
-| **Static portfolio demo** | A GitHub Pages-compatible build reuses the dashboard and loads a precomputed report. | The bundled synthetic checklist and its cited records. |
+| **Static portfolio demo** | A GitHub Pages-compatible build serves the checklist dashboard and `/investigation.html` replay. | Bundled synthetic results and recorded traces; recording provenance distinguishes Bedrock from offline reference execution. Feedback starts blank and downloads only after a reviewer chooses an assessment. No live inference or feedback submission runs on the page. |
 
-Earlier hosted CI verified the tests, offline evaluations, Docker image, and normalized and native container samples. The [current CI workflow](https://github.com/Santhosh2Bhat/sentinelai/actions/workflows/ci.yml) runs the full suite and the temporary-copy regression drill; all 104 tests passed locally. The public synthetic demo was deployed through GitHub Pages. The demo account denied the US Haiku profile and a minimal global Fable 5.2 probe. A global Opus 5.5 probe and the historical eight-case comparison succeeded without changing IAM; the current workflow’s live comparison is reported separately above. Opus is the strongest appropriate model verified for this account, and its demos require `--inference-scope global` explicitly. Manual browser interaction remains pending, with zero browser-runtime passes recorded. The external analyst pilot also remains pending. The [180-second annotated CLI composition](https://github.com/Santhosh2Bhat/sentinelai/releases/download/v0.1.0/sentinelai-cli-walkthrough-3min.mp4) uses captured offline outputs and a scripted review; it supplies no browser or user-feedback evidence. Its [capture evidence](https://github.com/Santhosh2Bhat/sentinelai/releases/download/v0.1.0/sentinelai-cli-walkthrough-evidence.zip) includes source hashes and command exit codes. [Container CI evidence](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264) · [Earlier Pages deployment](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50238096548) · [Public demo](https://santhosh2bhat.github.io/sentinelai/)
+Earlier hosted CI verified the tests, offline evaluations, Docker image, and normalized and native container samples. The [current CI workflow](https://github.com/Santhosh2Bhat/sentinelai/actions/workflows/ci.yml) runs the full suite and the temporary-copy regression drill; the v0.1 hosted CI record contains 105 passing tests. New policy-loop validation is tracked separately in the phase plan. The public synthetic demo was deployed through GitHub Pages. The demo account denied the US Haiku profile and a minimal global Fable 5.2 probe. A global Opus 5.5 probe and the historical eight-case comparison succeeded without changing IAM; the original workflow’s live comparison is reported separately above. Opus is the strongest appropriate model verified for this account, and its demos require `--inference-scope global` explicitly. Node VM checks exercise the new page behavior; actual visual browser verification remains pending. The external analyst pilot also remains pending. The [180-second annotated CLI composition](https://github.com/Santhosh2Bhat/sentinelai/releases/download/v0.1.0/sentinelai-cli-walkthrough-3min.mp4) uses captured offline outputs and a scripted review; it supplies no browser or user-feedback evidence. Its [capture evidence](https://github.com/Santhosh2Bhat/sentinelai/releases/download/v0.1.0/sentinelai-cli-walkthrough-evidence.zip) includes source hashes and command exit codes. [Container CI evidence](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264) · [Earlier Pages deployment](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50238096548) · [Public demo](https://santhosh2bhat.github.io/sentinelai/)
 
 The deployment drill moved from `d7006d3` to the earlier `fcc1ee9` release and restored `d7006d3`. Both deployments succeeded. The live HTML, CSS, JavaScript, and synthetic report returned HTTP 200 and matched the reviewed build by SHA-256 after restoration. [Rollback job](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237591016/job/154944281721) · [Restore job](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50238096548/job/154944605316)
 

@@ -5,3 +5,4 @@ __pycache__/
 /public-demo/
 /.sentinel-checkpoints/
 /.sentinel-reviews/
+/.sentinel-runs/
