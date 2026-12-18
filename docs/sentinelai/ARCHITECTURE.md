@@ -173,7 +173,7 @@ The new live responses each proposed one action. No `proposed_read_count` fields
 
 The validation cases were independently agent-authored and blindly agent-reviewed without consulting old fixtures, engines/reference, or model outputs. The implementation team kept the set sealed until its source freeze. It is a small synthetic set with no human review or representative validation and is no longer fresh after its first execution. [Provenance and hashes](PLAN.md#v021-validation-provenance-and-results) · [Live comparison](../../README.md#v021-validation-result)
 
-The public replay retains its four original source-A cases and failure. Source-D validation traces belong to separate release evidence; they do not replace the pending owner self-test recording or rewrite the v0.2.0 scores.
+The public replay retains its four original source-A cases and failure. Source-D validation traces belong to separate release evidence; they preserve the original owner self-test recording and the v0.2.0 scores. The owner later reported in chat that the finding/safe-stop distinction and citations were clear. This is a clarity self-report, separate from observed browser verification or an external analyst pilot.
 
 ## 5. Deployment and data
 

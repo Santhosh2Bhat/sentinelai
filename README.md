@@ -255,7 +255,7 @@ All 63 model attempts reported token usage. The first development run failed bec
 
 The fixed collector matched more complete quality checks in the latest development and first held-out runs, with fewer calls and lower median latency. Adaptive read totals include early failures; lower read counts do not establish more efficient successful investigations. Later general state and claim hardening uses independently handcrafted unit tests. These source-A captures supply no live-quality pass for a later release head.
 
-The v0.2.0 preview replay includes all four latest-development cases, including the adaptive failure, with source-A provenance. It distinguishes a fallback safe stop from a completed abstention supported by evidence. Offline reference evaluation demonstrates only local contracts; only a captured Bedrock execution supplies real-model evidence. Playback itself makes no inference requests. Visual browser verification, the owner self-test, and an external analyst pilot remain pending; no human feedback or analyst benefit has been recorded.
+The v0.2.0 preview replay includes all four latest-development cases, including the adaptive failure, with source-A provenance. It distinguishes a fallback safe stop from a completed abstention supported by evidence. Offline reference evaluation demonstrates only local contracts; only a captured Bedrock execution supplies real-model evidence. Playback itself makes no inference requests. The owner subsequently reported that the finding/safe-stop distinction and citations were clear in a chat self-test. This supplies self-reported clarity only; visual browser verification, an external analyst pilot, and measured analyst benefit remain pending.
 
 ### v0.2.1 validation result
 
@@ -279,7 +279,7 @@ Every live response proposed a single action, so this run contains no `proposed_
 
 The four validation cases were independently agent-authored and blindly agent-reviewed without reading the old cases, engine, reference controller, or model outputs. They were frozen before the first run, and the implementation team kept them sealed until the source freeze. They have no human review or representative production validation. This first execution exposed the set; future reruns are regression or diagnostic evidence. [Freeze time, hashes, and provenance](docs/sentinelai/PLAN.md#v021-validation-provenance-and-results)
 
-The public replay continues to show all four original source-A development cases, including the failure, for the pending owner self-test. New source-D traces are separate release evidence. The v0.2.0 failed runs and frozen labels remain unchanged. Visual browser verification and human feedback remain pending.
+The public replay continues to show all four original source-A development cases, including the failure, for the owner self-test. New source-D traces are separate release evidence. The v0.2.0 failed runs and frozen labels remain unchanged. One owner chat self-report is recorded in the [pilot evidence](docs/sentinelai/PLAN.md#analyst-pilot-protocol). Visual browser verification and external analyst feedback remain pending.
 
 ## Investigate a case with Claude on AWS Bedrock
 

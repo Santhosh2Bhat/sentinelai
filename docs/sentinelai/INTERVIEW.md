@@ -118,7 +118,7 @@ Cisco documents the [Inline Result labels and their version boundary](https://ww
 |---|---|
 | Why should this project count as senior work? | Connect your firewall experience to a concrete workflow. Show the contract for evidence, a difficult failure, the measurement, and your decision. |
 | What would you build differently? | Pick an actual limitation you observed. Explain the next experiment, what it costs, and how you would decide. |
-| What did a user teach you? | No external analyst observations have been recorded, and the owner self-test is unanswered. The audit-discovered request-scope bug came from synthetic evaluation, not user feedback. Use the pilot protocol in the phase plan to collect actual corrections, timing, and repeat use. |
+| What did a user teach you? | The owner reported in chat that the supported-finding/safe-stop distinction and citations were clear on the historical replay. This is one owner clarity self-report, with no observed session, timing, edit counts, or feedback JSON received. No external analyst observations have been recorded. The audit-discovered request-scope bug came from synthetic evaluation. Use the pilot protocol in the phase plan to collect actual corrections, timing, and repeat use. |
 | What’s your strongest demo? | Open the replay’s latest-development source-A captures, including the adaptive failure. Distinguish a fallback safe stop from completed abstention, then inspect tools, citations, usage, and the stronger fixed baseline. Choose and download your own feedback. Label the recording as playback and the choice as a self-test. Visual browser verification and external human feedback remain pending. Show the CLI separately for a live run and its journal. |
 
 ### Two resume bullets to adapt

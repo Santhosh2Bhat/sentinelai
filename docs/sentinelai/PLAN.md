@@ -83,7 +83,7 @@ The new workflow asks whether choosing later reads from earlier observations imp
 | Resume with explicit recovery | Private SQLite journals record leases, selected actions, provider attempts before invocation, and saved results. Metadata inspection is separate from case state. | Demonstrate cached completion and allowed continuation. Block uncertain provider requests until operator reconciliation acknowledges a possible repeated call/charge; claim no exactly-once provider guarantee. |
 | Compare fixed and adaptive collection | Same event, artifacts, guidance, verifier, and four-read limit. Fixed collection makes one drafting call; adaptive selection can make up to five calls including finish. | Latest development full quality: fixed 4/4, adaptive 3/4. First held-out: fixed 4/6, adaptive 3/6. Fixed is the current measured baseline; adaptive remains experimental. Offline `offline_reference` execution supplies no LLM-quality result. |
 | Make the investigation inspectable | `/investigation.html` steps through recorded synthetic observations, citations, execution metrics, and a paired collector result. The preview replay uses all four latest-development Bedrock cases, including the adaptive failure. | Keep the source-A provenance and failure visible. Node VM checks cover page behavior; actual visual browser verification remains pending. |
-| Collect human feedback | The replay offers a blank assessment at the final step and downloads the chosen feedback locally, without network writes. | Observe an actual owner self-test or external session before recording human feedback. Keep those groups separate and retain their downloaded artifacts with consent. |
+| Collect human feedback | The replay offers a blank assessment at the final step and downloads the chosen feedback locally, without network writes. | Record the feedback method explicitly: owner chat self-reports, observed owner sessions, and external sessions are separate evidence. Retain downloaded artifacts only when actually received with consent. |
 
 Run commands and recovery instructions are in the [README](../../README.md#investigate-deployed-policy-with-adaptive-tool-reads). The v0.2.0 release evidence must distinguish new policy-loop results from the original 16-case triage and two eight-case handoff suites. The three live comparisons are recorded below and failed their paired strict gates. The v0.2.0 engineering validation passed 205 tests and all prior offline gates, with the development reference at 4/4 for each strategy. Its published preview and hosted CI are linked in the evidence table. No adaptive quality or analyst-impact advantage is established.
 
@@ -143,7 +143,7 @@ The published v0.1 release targets the local container and public static synthet
 | v0.2.1 protocol and local checks | Source D passed 217 local tests, including validated-batch selection and reopened-journal recovery. Development and validation reference gates pass 4/4 for both strategies. | `adaptive-2` journals cannot resume `adaptive-1` state. Use the [current workflow status](https://github.com/Santhosh2Bhat/sentinelai/actions/workflows/ci.yml) and release validation receipts for hosted checks. |
 | First v0.2.1 live validation | Both fixed and adaptive paths passed strict checks on all four cases with zero fallbacks; all 19 calls reported usage. | Fixed remains the baseline: 13 reads / 4 calls versus adaptive 11 reads / 15 calls, with lower tokens and latency. New live responses were single-action; batch robustness comes from local tests. |
 | Browser interaction | Visual verification pending. | Inspect the local and public screens, evidence links, step controls, blank feedback state, downloads, custom import errors, and console. |
-| Owner self-test | Prompt pending; no response recorded. | Do not count the scripted demonstration or an unanswered question as user feedback. |
+| Owner self-test | One chat self-report received on December 18, 2026 UTC: the finding/safe-stop distinction and citations were clear. | Qualitative owner clarity only; no observed session, timing, edits, or feedback JSON received. This is separate from external analyst validation. |
 | External analyst pilot | Pending; no reviewer observations recorded. | Follow the protocol below before reporting time savings, satisfaction, or adoption. |
 | Independent representative validation | Pending. | Requires separately labeled representative evidence and an external reviewer. |
 
@@ -205,7 +205,7 @@ The first saved `--suite validation --bedrock --require-quality` comparison used
 | Fixed | 4/4 | 4/4 | 0 | 13 | 4 | 4/4 | 9,506 / 1,277 | 3,605.5 ms |
 | Adaptive | 4/4 | 4/4 | 0 | 11 | 15 | 15/15 | 37,002 / 2,779 | 8,751.5 ms |
 
-Two fewer local reads did not offset adaptive’s 15 versus four model calls, higher tokens, or higher median latency. Keep fixed collection as the measured baseline and adaptive selection experimental. This tiny synthetic comparison establishes no adaptive quality advantage, human usefulness, or generalization. Source-D traces are separate release evidence; the public replay keeps all four original source-A development cases, including its failure, for the still-pending owner self-test.
+Two fewer local reads did not offset adaptive’s 15 versus four model calls, higher tokens, or higher median latency. Keep fixed collection as the measured baseline and adaptive selection experimental. This tiny synthetic comparison establishes no adaptive quality advantage, human usefulness, or generalization. Source-D traces are separate release evidence; the public replay keeps all four original source-A development cases, including its failure, for the owner self-test, whose later chat response reported clarity.
 
 No live response contained a proposed batch, so this run has no `proposed_read_count` fields. Batch selection and recovery are validated by local tests, not by this live pass. A different case set, changed source-ID instructions, and the earlier successful baseline diagnostic prevent a causal attribution to protocol normalization. The old failures, oracle defect, and frozen labels remain intact. After the first execution, this validation set is exposed; later reruns are regression or diagnostic measurements, not a new fresh holdout.
 
@@ -217,12 +217,14 @@ No live response contained a proposed batch, so this run has no `proposed_read_c
 4. Ask what needed correction, what was confusing, and whether they choose another case. Have the reviewer select their own assessment, optionally enter actual review time and a note, and choose **Download my feedback**. The page sends nothing to a server; obtain the downloaded artifact from the reviewer with permission. Record their actual words and keep owner feedback separate from external feedback.
 5. Pick one observed failure, save a de-identified case and reviewed label before tuning, repair it, and record before/after results at the same commit boundaries. Stop or revise a feature if it adds time or unsupported confidence.
 
-Fill this table only after observing a session. Dashes mean uncollected, not zero.
+Owner chat self-report, **December 18, 2026 UTC**: after being asked to try “Detection mode” (`c047`) and “Invalid response: safe stop” (`c032`) and inspect a citation, the owner reported that the distinction and citations were clear. The recording is from source A (`0ccb2fb`). The browser interaction and frontend version were not observed; timing, edits, repeat use, and a feedback JSON artifact were not provided. This is one self-reported clarity result, not external analyst validation or measured usefulness.
+
+Fill the following table only after observing a session. Dashes mean uncollected, not zero. The chat self-report above is separate.
 
 | Session type / reviewer label | Recording / case / commit / order | Method / feedback artifact | Seconds to accepted handoff | Edits / unsupported claims | Correction or friction observed | Tried another case? |
 |---|---|---|---:|---|---|---|
 | Pending external pilot | — | — | — | — | No observations recorded | — |
-| Pending owner self-test | — | — | — | — | No response recorded | — |
+| Pending observed owner session | — | — | — | — | Session not observed; chat self-report recorded above | — |
 
 ## Topics to learn separately
 
