@@ -122,6 +122,8 @@ Release-filtered keyword retrieval passes all 12 labeled queries, with the full 
 
 Hosted CI passed all 76 tests and the offline evaluations, built the Docker image, and verified the normalized and native samples in the running container. The public synthetic demo was deployed through GitHub Pages. The live Bedrock comparison is blocked by `InvalidClientTokenId`. Interactive browser verification and an analyst pilot remain pending. [Verified CI run](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264) · [Pages deployment](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237591016) · [Public demo](https://santhosh2bhat.github.io/sentinelai/)
 
+The deployment drill moved from `d7006d3` to the earlier `fcc1ee9` release and restored `d7006d3`. Both deployments succeeded. The live HTML, CSS, JavaScript, and synthetic report returned HTTP 200 and matched the reviewed build by SHA-256 after restoration. [Rollback job](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237591016/job/154944281721) · [Restore job](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50238096548/job/154944605316)
+
 A future team deployment would need a trusted export or collection path, authenticated access, isolation between sources or tenants, and agreed retention. At higher volumes an index on the connection identity can replace scans over a small import. A pilot can establish whether those changes are needed.
 
 ## 6. How to explain it in an interview
