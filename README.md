@@ -177,9 +177,11 @@ The latest comparison uses the cached pinned MiniLM model and the unchanged synt
 
 ## Investigate a case with Claude on AWS Bedrock
 
-The optional agent uses Claude Haiku 4.5 through `ChatBedrockConverse` from `us-east-1`. The default `--inference-scope us` selects `us.anthropic.claude-haiku-4-5-20251001-v1:0`, which can route requests within supported US Regions. For an account approved for global inference, `--inference-scope global` selects `global.anthropic.claude-haiku-4-5-20251001-v1:0`. Global inference can process model input and output in supported AWS commercial Regions worldwide. [AWS model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html) · [Global inference routing](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
+The optional agent defaults to Claude Opus 5.5 (`--model opus-5.5`) through `ChatBedrockConverse` from `us-east-1`. The default `--inference-scope us` selects `us.anthropic.claude-opus-5-5`, which can route requests within supported US Regions. For an account approved for global inference, `--inference-scope global` selects `global.anthropic.claude-opus-5-5`. Global inference can process model input and output in supported AWS commercial Regions worldwide. [AWS Opus 5.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-opus-5-5.html) · [Global inference routing](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
 
-Use an approved AWS profile with Claude access and `bedrock:InvokeModel` permissions for the selected inference profile and its foundation model resources. The AWS SDK resolves credentials from its standard chain. Set `AWS_PROFILE` if you need to select a named profile. AWS bills inference usage through that account. The verified demo account permits the global profile and denies the US profile, so the examples below explicitly select global scope. Keep the US default for accounts approved for that profile. [AWS credential configuration](https://docs.aws.amazon.com/boto3/latest/guide/configuration.html) · [US inference IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html) · [Global inference IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
+Select `--model haiku-4.5` explicitly for a budget run or to repeat the historical comparison below. It uses `us.anthropic.claude-haiku-4-5-20251001-v1:0` or `global.anthropic.claude-haiku-4-5-20251001-v1:0` according to the same scope flag. [AWS Haiku 4.5 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-4-5.html)
+
+Use an approved AWS profile with Claude access and `bedrock:InvokeModel` permissions for the selected inference profile and its foundation model resources. The AWS SDK resolves credentials from its standard chain. Set `AWS_PROFILE` if you need to select a named profile. AWS bills inference usage through that account. The demo account requires explicit global scope: its US Haiku probe was denied and its global Opus 5.5 probe succeeded. A minimal global Fable 5.2 probe was denied by IAM, so Opus 5.5 is the strongest appropriate model verified for this account; no IAM policy was changed. Keep the US default for accounts approved for that profile. [AWS credential configuration](https://docs.aws.amazon.com/boto3/latest/guide/configuration.html) · [US inference IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/geographic-cross-region-inference.html) · [Global inference IAM requirements](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)
 
 Use the bundled synthetic Branch A case for the cloud demo. The model receives scoped comparisons, evidence IDs, record types, and relevant public guidance. The local report cites source locations. Exact timestamps are available in the source records.
 
@@ -188,10 +190,12 @@ python3 -m pip install -r requirements-agent.txt
 python3 -m sentinelai investigate --checklist examples/policy-checklist.json \
   --file examples/policy-run.jsonl \
   --start 2026-12-03T10:00:00Z --end 2026-12-03T10:05:00Z \
-  --case-id branch-a-prevention --release 7.7 --inference-scope global
+  --case-id branch-a-prevention --release 7.7 --model opus-5.5 --inference-scope global
 ```
 
 Python determines the policy result first. LangGraph gives Claude one read-only lookup and a second call to select a next check from approved options. Python validates the selection and cited IDs before showing the recommendation. If a step fails, the CLI returns the rules report and the fallback reason. Add `--json` to inspect the report and per-step timings. The workflow disables LangSmith tracing and reports its steps locally.
+
+Opus uses adaptive thinking at medium effort with a 4,096-token output limit that includes reasoning. Lookup selection uses automatic tool choice, and the handoff uses Bedrock's native JSON schema output followed by the same strict local validation. The read timeout is 120 seconds with no SDK retries. Refusals, rejected completions, and responses that reach the token limit are discarded. Failures return the rules report without automatically switching to a cheaper model.
 
 Use `--trace-only` in place of `--json` to export a diagnostic JSON record with a trace ID, the model, the outcome code, step timing, and token usage. That record contains operational fields only. A step keeps its reported input and output counts even if the tool call or handoff fails validation. The trace counts attempts separately from replies with reported usage, so a rejected credential or timeout can leave usage unknown. AWS tracks billing separately. [Bedrock token usage fields](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_TokenUsage.html)
 
@@ -204,11 +208,11 @@ mkdir -m 700 -p .sentinel-checkpoints
 python3 -m sentinelai investigate --checklist examples/policy-checklist.json \
   --file examples/policy-run.jsonl \
   --start 2026-12-03T10:00:00Z --end 2026-12-03T10:05:00Z \
-  --case-id branch-a-prevention --release 7.7 --inference-scope global \
+  --case-id branch-a-prevention --release 7.7 --model opus-5.5 --inference-scope global \
   --pause-after-lookup .sentinel-checkpoints/branch-a.sqlite3
 ```
 
-Repeat the command with `--resume-from .sentinel-checkpoints/branch-a.sqlite3` in place of `--pause-after-lookup`, keeping the same inference scope. The local SQLite checkpoint contains the lookup reference, trace, and a fingerprint of the normalized inputs. Resume checks that fingerprint, rebuilds the scoped lookup result from the same inputs, and enters LangGraph at the handoff step. The trace keeps its original ID and includes both stages.
+Repeat the command with `--resume-from .sentinel-checkpoints/branch-a.sqlite3` in place of `--pause-after-lookup`, keeping the same model and inference scope. The local SQLite checkpoint contains the lookup reference, trace, and a fingerprint of the normalized inputs. Resume checks that fingerprint, rebuilds the scoped lookup result from the same inputs, and enters LangGraph at the handoff step. The trace keeps its original ID and includes both stages.
 
 SQLite claims a checkpoint before drafting so only one resume can use that file. If the process stops after that claim, the handoff outcome may be unknown and another resume is rejected. The checkpoint covers the successful lookup boundary. Keep checkpoint files in a private local directory.
 
@@ -216,8 +220,8 @@ SQLite claims a checkpoint before drafting so only one resume can use that file.
 
 ```bash
 python3 -m sentinelai eval-investigation
-python3 -m sentinelai eval-investigation --bedrock --inference-scope global --json
-python3 -m sentinelai eval-investigation --bedrock --compare-fixed --inference-scope global --json
+python3 -m sentinelai eval-investigation --bedrock --model opus-5.5 --inference-scope global --json
+python3 -m sentinelai eval-investigation --bedrock --compare-fixed --model opus-5.5 --inference-scope global --json
 ```
 
 The first command scores Python's findings, evidence IDs, and next checks on eight versioned synthetic cases. The second runs the model-selected lookup and handoff on the same cases. The third adds a fixed lookup so you can measure what the model's lookup decision contributes beyond drafting the handoff. Use only the bundled synthetic cases for this global inference evaluation. `--inference-scope global` requires `--bedrock` on the evaluator.
@@ -226,9 +230,34 @@ Both Claude paths start from the same verified facts, have the same lookup limit
 
 The report shows next-check accuracy, citation relevance, abstentions, fallbacks, latency, and model calls and tokens for each strategy. The paired score counts cases evaluated by both Claude paths and includes the rules recommendation whenever a path falls back. The answer key stays local. Both Bedrock commands use metered inference under the configured AWS profile. A credential or access failure stops further Bedrock calls while rules still cover the full set.
 
-One live run with the pinned dependencies and global Haiku profile completed all eight synthetic cases.
+### Current Opus 5.5 comparison
 
-| Metric | Rules | Fixed lookup + Claude | Claude-selected lookup |
+One live run with the pinned dependencies and `global.anthropic.claude-opus-5-5` completed all eight frozen synthetic cases without an access failure.
+
+| Metric | Rules | Fixed lookup + Opus | Opus-selected lookup |
+| --- | ---: | ---: | ---: |
+| Correct findings and case evidence | 8/8 | 8/8 | 8/8 |
+| Correct next checks including fallbacks | 8/8 | 4/8 | 4/8 |
+| Correct assisted next checks | — | 2/6 | 2/6 |
+| Rules fallbacks | — | 2 | 2 |
+| Model calls with reported usage | 0 | 6/6 | 12/12 |
+| Input tokens | 0 | 5,157 | 11,008 |
+| Output tokens | 0 | 269 | 1,366 |
+| Median case latency, including fallbacks | 0.1 ms | 1,734.6 ms | 4,045.5 ms |
+| Unsupported assisted citations | — | 0 | 0 |
+
+Both Opus paths assisted all six eligible cases. The passing case and the case with no evidence used rules without model calls. Four assisted handoffs selected generic record review instead of the labeled specific next check; the current handoff flow restricts those incomplete or conflicting cases to that generic option. Opus completed the eligible lookups and preserved the findings, but changing the model did not fix this workflow limitation. Rules remain strongest on this set at 8/8 next checks, and analyst usefulness still requires human review.
+
+### Historical Haiku 4.5 comparison
+
+The earlier live run used the same eight synthetic cases with the global Haiku 4.5 profile. To repeat that configuration, select Haiku explicitly:
+
+```bash
+python3 -m sentinelai eval-investigation --bedrock --compare-fixed \
+  --model haiku-4.5 --inference-scope global --json
+```
+
+| Metric | Rules | Fixed lookup + Haiku | Haiku-selected lookup |
 | --- | ---: | ---: | ---: |
 | Correct findings and case evidence | 8/8 | 8/8 | 8/8 |
 | Correct next checks including fallbacks | 8/8 | 4/8 | 6/8 |
@@ -239,7 +268,7 @@ One live run with the pinned dependencies and global Haiku profile completed all
 | Output tokens | 0 | 506 | 618 |
 | Unsupported assisted citations | — | 0 | 0 |
 
-Both Claude workflows preserved the Python findings. Four model-selected lookups fell back after invalid tool calls. The two successful agent handoffs chose a generic review that missed the labeled next check. These measurements favor rules for the current cases. Improving assisted next-check quality remains open.
+Both historical Haiku workflows preserved the Python findings. Four model-selected lookups fell back after invalid tool calls. The two successful agent handoffs chose a generic review that missed the labeled next check. The 6/8 score includes six rules fallbacks and does not establish better assisted recommendations than Opus. These historical measurements also favored rules.
 
 ## Review a handoff
 

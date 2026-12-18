@@ -80,7 +80,56 @@ raise SystemExit(main())
         self.assertEqual(process.stdout, "")
         self.assertNotIn("Traceback", process.stderr)
 
-    def test_cli_passes_the_default_and_global_scope_to_each_bedrock_workflow(self):
+    def test_cli_rejects_haiku_without_bedrock_before_importing_the_provider(self):
+        script = """
+import sys
+sys.modules["sentinelai.bedrock_model"] = None
+sys.modules["langgraph"] = None
+from sentinelai.__main__ import main
+sys.argv = ["sentinelai", "eval-investigation", "--model", "haiku-4.5", "--json"]
+raise SystemExit(main())
+"""
+        process = subprocess.run(
+            [sys.executable, "-B", "-c", script], cwd=PROJECT, capture_output=True, text=True, timeout=15,
+        )
+
+        self.assertEqual(process.returncode, 2, process.stderr)
+        self.assertIn("--model haiku-4.5 requires --bedrock", process.stderr)
+        self.assertEqual(process.stdout, "")
+        self.assertNotIn("Traceback", process.stderr)
+
+    def test_cli_rejects_invalid_models_before_importing_the_provider(self):
+        workflows = (
+            ["eval-investigation", "--bedrock"],
+            [
+                "investigate", "--checklist", str(PROJECT / "examples" / "policy-checklist.json"),
+                "--file", str(PROJECT / "examples" / "policy-run.jsonl"),
+                "--start", "2026-12-03T10:00:00Z", "--end", "2026-12-03T10:05:00Z",
+                "--case-id", "branch-a-prevention", "--release", "7.7",
+            ],
+        )
+        for workflow in workflows:
+            with self.subTest(command=workflow[0]):
+                script = """
+import sys
+sys.modules["sentinelai.bedrock_model"] = None
+sys.modules["langgraph"] = None
+from sentinelai.__main__ import main
+raise SystemExit(main())
+"""
+                process = subprocess.run(
+                    [sys.executable, "-B", "-c", script, *workflow, "--model", "opus-5"],
+                    cwd=PROJECT, capture_output=True, text=True, timeout=15,
+                )
+
+                self.assertEqual(process.returncode, 2, process.stderr)
+                self.assertIn("argument --model: invalid choice", process.stderr)
+                self.assertIn("opus-5.5", process.stderr)
+                self.assertIn("haiku-4.5", process.stderr)
+                self.assertEqual(process.stdout, "")
+                self.assertNotIn("Traceback", process.stderr)
+
+    def test_cli_passes_default_and_selected_models_and_scopes_to_each_bedrock_workflow(self):
         from sentinelai.__main__ import main
 
         workflows = (
@@ -94,22 +143,30 @@ raise SystemExit(main())
         )
         for workflow in workflows:
             for scope, flags in (("us", []), ("global", ["--inference-scope", "global"])):
-                with self.subTest(command=workflow[0], scope=scope):
-                    model = SimpleNamespace(
-                        model_name=f"{scope}.anthropic.claude-haiku-4-5-20251001-v1:0",
-                        chat=Mock(return_value={"content": "No tool requested."}),
-                    )
-                    output = StringIO()
-                    with (
-                        patch("sentinelai.bedrock_model.BedrockModel", return_value=model) as constructor,
-                        patch.object(sys, "argv", ["sentinelai", *workflow, *flags]),
-                        redirect_stdout(output),
-                    ):
-                        self.assertEqual(main(), 0)
+                for model_choice, model_flags in (
+                    ("opus-5.5", []), ("opus-5.5", ["--model", "opus-5.5"]),
+                    ("haiku-4.5", ["--model", "haiku-4.5"]),
+                ):
+                    with self.subTest(command=workflow[0], scope=scope, model_flags=model_flags):
+                        profile = (
+                            "anthropic.claude-opus-5-5" if model_choice == "opus-5.5"
+                            else "anthropic.claude-haiku-4-5-20251001-v1:0"
+                        )
+                        model = SimpleNamespace(
+                            model_name=f"{scope}.{profile}",
+                            chat=Mock(return_value={"content": "No tool requested."}),
+                        )
+                        output = StringIO()
+                        with (
+                            patch("sentinelai.bedrock_model.BedrockModel", return_value=model) as constructor,
+                            patch.object(sys, "argv", ["sentinelai", *workflow, *flags, *model_flags]),
+                            redirect_stdout(output),
+                        ):
+                            self.assertEqual(main(), 0)
 
-                    constructor.assert_called_once_with(inference_scope=scope)
-                    self.assertEqual(json.loads(output.getvalue())["model"], model.model_name)
-                    self.assertTrue(model.chat.called)
+                        constructor.assert_called_once_with(model=model_choice, inference_scope=scope)
+                        self.assertEqual(json.loads(output.getvalue())["model"], model.model_name)
+                        self.assertTrue(model.chat.called)
 
     def test_counts_a_supported_handoff_and_keeps_fallback_separate(self):
         model = mismatch_model(
