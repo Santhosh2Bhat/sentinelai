@@ -220,7 +220,7 @@ python3 -m sentinelai eval-investigation --bedrock --inference-scope global --js
 python3 -m sentinelai eval-investigation --bedrock --compare-fixed --inference-scope global --json
 ```
 
-The first command scores Python's findings, evidence IDs, and next checks on eight versioned synthetic cases. The second runs the model-selected lookup and handoff on the same cases. The third adds a fixed lookup so you can measure what the model's lookup decision contributes beyond drafting the handoff. Use only the bundled synthetic cases for this global inference evaluation. `--inference-scope` requires `--bedrock` on the evaluator.
+The first command scores Python's findings, evidence IDs, and next checks on eight versioned synthetic cases. The second runs the model-selected lookup and handoff on the same cases. The third adds a fixed lookup so you can measure what the model's lookup decision contributes beyond drafting the handoff. Use only the bundled synthetic cases for this global inference evaluation. `--inference-scope global` requires `--bedrock` on the evaluator.
 
 Both Claude paths start from the same verified facts, have the same lookup limit, and use the same model, handoff prompt, and citation checks. They can retrieve different evidence. The fixed path builds its lookup from case facts and makes one Claude call when the lookup succeeds. The model-selected path makes one call to choose the lookup and one to draft the handoff when both steps succeed.
 
