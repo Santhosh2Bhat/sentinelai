@@ -15,12 +15,14 @@ from sentinelai.policy_context import PolicyContext
 from sentinelai.records import FtdEvent, InputError, validate_records
 
 
-Suite = Literal["dev", "holdout"]
+Suite = Literal["dev", "holdout", "validation"]
 FROZEN_HASHES = {
     "dev": ("02bdf03e4e1ce97b0032e93316370cf81e89961b994debf815ca7a4982d1a5d8",
             "3d3163abfd5a8d907b92484a8a1ca4123273d1fdf65c04e8c305a4f3e21241ce"),
     "holdout": ("c0ff3e3b0301cd585e9f65a7d533ebc4396a10dad1cfb8dd97a16b27a1613497",
                 "ff0fd996940918c1ce1423aa48a6b429a7c145721f2fd3d80652fbb12e886ddb"),
+    "validation": ("b1a67728cac752d8d8218b25ae39c2a1bcb9518c4496fbfa2e748d96d8abca3f",
+                   "2d2c19ccc8cc85c48457f402079eb85c0c15c950150128dd46545e487346cbaf"),
 }
 
 
@@ -56,7 +58,7 @@ class PolicyAnswer(Fixture):
 
 def load_policy_suite(suite: Suite = "dev"):
     if suite not in FROZEN_HASHES:
-        raise InputError("Choose dev or holdout as the adaptive policy suite")
+        raise InputError("Choose dev, holdout, or validation as the adaptive policy suite")
     inputs = (FIXTURE_DIR / f"adaptive-{suite}-cases.json").read_bytes()
     labels = (FIXTURE_DIR / f"adaptive-{suite}-answers.json").read_bytes()
     hashes = (sha256(inputs).hexdigest(), sha256(labels).hexdigest())

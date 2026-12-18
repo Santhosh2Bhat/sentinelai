@@ -130,7 +130,7 @@ def _check_result(result: dict[str, Any]) -> None:
     if usage["model_calls"] > 5 or usage["calls_with_usage"] > usage["model_calls"]:
         raise ValueError("Replay model-call counts exceed the budget")
     for step in steps:
-        if not isinstance(step, dict) or not set(step).issubset({"name", "status", "elapsed_ms", "usage", "request"}):
+        if not isinstance(step, dict) or not set(step).issubset({"name", "status", "elapsed_ms", "usage", "request", "proposed_read_count"}):
             raise ValueError("Replay steps have unsupported fields")
         if not {"name", "status", "elapsed_ms"}.issubset(step):
             raise ValueError("Replay steps are incomplete")
@@ -142,6 +142,11 @@ def _check_result(result: dict[str, Any]) -> None:
             raise ValueError("Replay step uses an unsupported operation")
         if "request" in step:
             _request(step["request"])
+        if "proposed_read_count" in step and (
+            step["name"] != "model_call" or step["status"] != "ok"
+            or type(step["proposed_read_count"]) is not int or not 2 <= step["proposed_read_count"] <= 4
+        ):
+            raise ValueError("Replay proposed-read counts must identify a validated model read batch")
         if "usage" in step:
             if not isinstance(step["usage"], dict) or set(step["usage"]) != {"input_tokens", "output_tokens"} or any(
                 type(value) is not int or value < 0 for value in step["usage"].values()

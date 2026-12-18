@@ -24,7 +24,7 @@ def configure_commands(commands) -> None:
     investigate.add_argument("--resume", action="store_true", help="Resume a matching run or return its cached result")
     investigate.add_argument("--strategy", choices=("adaptive", "fixed"), default="adaptive")
     evaluation = commands.add_parser("eval-policy", help="Score frozen adaptive policy cases; offline reference by default")
-    evaluation.add_argument("--suite", choices=("dev", "holdout"), default="dev")
+    evaluation.add_argument("--suite", choices=("dev", "holdout", "validation"), default="dev")
     evaluation.add_argument("--bedrock", action="store_true", help="Use metered Claude calls instead of the offline reference controller")
     evaluation.add_argument("--adaptive-only", action="store_true", help="Omit the fixed collector comparison")
     evaluation.add_argument("--run-directory", type=Path, help="New private directory for fresh per-case journals")

@@ -28,6 +28,19 @@ def fixture():
 
 
 class PolicyReplayValidationTests(unittest.TestCase):
+    def test_only_validated_model_steps_can_record_read_batch_counts(self):
+        valid = fixture()
+        valid["cases"][0]["result"]["steps"] = [{
+            "name": "model_call", "status": "ok", "elapsed_ms": 1, "proposed_read_count": 2,
+        }]
+        ReplaySet.model_validate(valid)
+        for name, status, count in (("finish", "ok", 2), ("model_call", "failed", 2),
+                                    ("model_call", "ok", 5), ("model_call", "ok", True)):
+            invalid = deepcopy(valid)
+            invalid["cases"][0]["result"]["steps"][0].update(name=name, status=status, proposed_read_count=count)
+            with self.subTest(name=name, status=status, count=count), self.assertRaises(ValidationError):
+                ReplaySet.model_validate(invalid)
+
     def test_safe_recording_is_valid_and_cloud_fields_are_bounded(self):
         document = ReplaySet.model_validate(fixture())
         self.assertEqual(document.provenance, "synthetic")

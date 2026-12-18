@@ -245,6 +245,30 @@ const allNodes = element => [element, ...element.children.flatMap(allNodes)];
 
 
 class PolicyReplayWebTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for the replay interaction test")
+    def test_read_batch_shows_proposal_count_without_claiming_unexecuted_reads(self):
+        bundle = replay_bundle()
+        bundle["cases"][0]["result"]["steps"][0]["proposed_read_count"] = 3
+        script = VM_TEST.split("(async () => {", 1)[0] + r"""
+        (async () => {
+          vm.runInContext(source, context);
+          await run('replayReady');
+          run('navigateTo(1)');
+          assert.match(get('stage-content').textContent, /model proposed 3 reads/);
+          assert.match(get('stage-content').textContent, /selected its first read/);
+          assert.match(get('stage-content').textContent, /Other proposed reads were not executed/);
+          assert.equal(get('observation-sources').children.length, 2);
+          assert.match(get('execution-steps').textContent, /Read batch proposed/);
+          assert.equal(requests.length, 1);
+          for (const invalid of [1, 5, true, 'private-text']) {
+            context.invalid = invalid;
+            assert.throws(() => run('validateResult({...replayState.bundle.cases[0].result, steps: [{name: "model_call", status: "ok", elapsed_ms: 1, proposed_read_count: invalid}]})'));
+          }
+        })().catch(error => { console.error(error); process.exitCode = 1; });
+        """
+        result = subprocess.run([shutil.which("node"), "-e", script, str(SCRIPT), str(PAGE)], input=json.dumps(bundle), cwd=ROOT, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_page_is_standalone_accessible_and_reviews_start_blank(self):
         html = PAGE.read_text(encoding="utf-8")
         parsed = ReplayHTML()

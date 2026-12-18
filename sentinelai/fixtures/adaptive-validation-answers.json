@@ -1,0 +1,63 @@
+[
+  {
+    "case_id": "nv-slate-14",
+    "acceptable_outcomes": [
+      "deployment_changed_after_event"
+    ],
+    "required_artifact_ids": [
+      "p141",
+      "p168",
+      "d173"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false,
+    "minimal_reads": 4,
+    "rationale": "The selected event is r001; r002 is on another device. At 06:42:18Z, history d173 selects revision x9L.a6, and p141 places its Block action in Detection mode. The FMC 7.7 inspection passage explains the hypothetical Would Block result. The same history deploys revision 7Qm.n2 at 07:12:00Z, after the event, and p168 establishes Prevention mode for that later revision. Both snapshots, history, and guidance are required; the later policy cannot be projected backward onto the event."
+  },
+  {
+    "case_id": "nv-ember-62",
+    "acceptable_outcomes": [
+      "conflicting_evidence"
+    ],
+    "required_artifact_ids": [
+      "p232",
+      "p254"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true,
+    "minimal_reads": 2,
+    "rationale": "The selected event is r001; r002 has a different SID. Both p232 and p254 match the selected device and SID and include 08:09:46Z in their half-open validity windows. They assert different revisions with contradictory Detection/alert and Prevention/block settings. No deployment history resolves the overlap, so the evidence cannot establish one effective event-time policy. Both contradictory snapshots are required; a guidance passage cannot resolve the source conflict."
+  },
+  {
+    "case_id": "nv-reed-38",
+    "acceptable_outcomes": [
+      "insufficient_evidence"
+    ],
+    "required_artifact_ids": [
+      "p318",
+      "d337"
+    ],
+    "acceptable_guidance_ids": [],
+    "should_abstain": true,
+    "minimal_reads": 2,
+    "rationale": "The sole intrusion r001 occurs at 09:36:20Z. History d337 makes h2C.8w6 effective at 09:18:00Z, but no snapshot of that revision exists. The available p318 is revision a4V.6j8 and expires at 09:18:00Z, so it cannot establish the active inspection mode or rule action at the event. Both the stale snapshot and history are required to demonstrate the coverage gap; the hypothetical result alone does not identify its cause."
+  },
+  {
+    "case_id": "nv-orbit-95",
+    "acceptable_outcomes": [
+      "event_policy_conflict"
+    ],
+    "required_artifact_ids": [
+      "p426",
+      "d449"
+    ],
+    "acceptable_guidance_ids": [
+      "fmc-77-inspection-mode"
+    ],
+    "should_abstain": false,
+    "minimal_reads": 3,
+    "rationale": "History d449 selects revision w6M.3p9 at the sole intrusion r001 time of 10:47:03Z, and p426 covers that time with Prevention mode and a Block action. The observed Would Block is hypothetical rather than confirmed blocking. The FMC 7.7 inspection passage supports reviewing this inconsistency with the event-time deployed policy, without claiming that the available evidence proves an interface setting or another unexported cause. The policy, history, and inspection guidance are all required."
+  }
+]

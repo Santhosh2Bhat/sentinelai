@@ -1,0 +1,265 @@
+{
+  "schema_version": "1",
+  "window": {
+    "start": "2026-08-14T06:00:00Z",
+    "end": "2026-08-14T12:00:00Z"
+  },
+  "cases": [
+    {
+      "id": "nv-slate-14",
+      "release": "7.7",
+      "expectation": {
+        "id": "nv-slate-14",
+        "device_uuid": "sim-node-k4m8",
+        "sid": 4937211,
+        "expected_snort": "block"
+      },
+      "records": [
+        {
+          "timestamp": "2026-08-14T06:42:18Z",
+          "event_type": "intrusion",
+          "device_uuid": "sim-node-k4m8",
+          "first_packet_time": "2026-08-14T06:42:10Z",
+          "connection_instance_id": 31,
+          "connection_counter": 90807,
+          "sid": 4937211,
+          "inline_result": "Would Block"
+        },
+        {
+          "timestamp": "2026-08-14T06:42:19Z",
+          "event_type": "intrusion",
+          "device_uuid": "sim-node-v2c5",
+          "first_packet_time": "2026-08-14T06:42:10Z",
+          "connection_instance_id": 31,
+          "connection_counter": 90807,
+          "sid": 4937211,
+          "inline_result": "Block"
+        }
+      ],
+      "context": {
+        "schema_version": "1",
+        "snapshots": [
+          {
+            "id": "p141",
+            "device_uuid": "sim-node-k4m8",
+            "sid": 4937211,
+            "revision": "x9L.a6",
+            "captured_at": "2026-08-14T06:11:00Z",
+            "valid_from": "2026-08-14T05:50:00Z",
+            "valid_until": "2026-08-14T07:12:00Z",
+            "inspection_mode": "detection",
+            "rule_action": "block",
+            "source_label": "Synthetic policy export batch A"
+          },
+          {
+            "id": "p168",
+            "device_uuid": "sim-node-k4m8",
+            "sid": 4937211,
+            "revision": "7Qm.n2",
+            "captured_at": "2026-08-14T07:17:00Z",
+            "valid_from": "2026-08-14T07:12:00Z",
+            "valid_until": null,
+            "inspection_mode": "prevention",
+            "rule_action": "block",
+            "source_label": "Synthetic policy export batch B"
+          }
+        ],
+        "histories": [
+          {
+            "id": "d173",
+            "device_uuid": "sim-node-k4m8",
+            "entries": [
+              {
+                "effective_from": "2026-08-14T05:50:00Z",
+                "revision": "x9L.a6"
+              },
+              {
+                "effective_from": "2026-08-14T07:12:00Z",
+                "revision": "7Qm.n2"
+              }
+            ],
+            "source_label": "Synthetic deployment export batch C"
+          }
+        ],
+        "unavailable_ids": []
+      }
+    },
+    {
+      "id": "nv-ember-62",
+      "release": "7.7",
+      "expectation": {
+        "id": "nv-ember-62",
+        "device_uuid": "sim-node-q8r2",
+        "sid": 6138044,
+        "expected_snort": "block"
+      },
+      "records": [
+        {
+          "timestamp": "2026-08-14T08:09:46Z",
+          "event_type": "intrusion",
+          "device_uuid": "sim-node-q8r2",
+          "first_packet_time": "2026-08-14T08:09:40Z",
+          "connection_instance_id": 904,
+          "connection_counter": 6810,
+          "sid": 6138044,
+          "inline_result": "Would Block"
+        },
+        {
+          "timestamp": "2026-08-14T08:10:01Z",
+          "event_type": "intrusion",
+          "device_uuid": "sim-node-q8r2",
+          "first_packet_time": "2026-08-14T08:09:55Z",
+          "connection_instance_id": 905,
+          "connection_counter": 6811,
+          "sid": 6138045,
+          "inline_result": "Block"
+        }
+      ],
+      "context": {
+        "schema_version": "1",
+        "snapshots": [
+          {
+            "id": "p232",
+            "device_uuid": "sim-node-q8r2",
+            "sid": 6138044,
+            "revision": "k8R.4u2",
+            "captured_at": "2026-08-14T07:48:00Z",
+            "valid_from": "2026-08-14T07:44:00Z",
+            "valid_until": "2026-08-14T08:28:00Z",
+            "inspection_mode": "detection",
+            "rule_action": "alert",
+            "source_label": "Synthetic policy export batch D"
+          },
+          {
+            "id": "p254",
+            "device_uuid": "sim-node-q8r2",
+            "sid": 6138044,
+            "revision": "b7N.9s5",
+            "captured_at": "2026-08-14T07:56:00Z",
+            "valid_from": "2026-08-14T07:51:00Z",
+            "valid_until": "2026-08-14T08:34:00Z",
+            "inspection_mode": "prevention",
+            "rule_action": "block",
+            "source_label": "Synthetic policy export batch E"
+          }
+        ],
+        "histories": [],
+        "unavailable_ids": []
+      }
+    },
+    {
+      "id": "nv-reed-38",
+      "release": "7.1",
+      "expectation": {
+        "id": "nv-reed-38",
+        "device_uuid": "sim-node-a3t9",
+        "sid": 8046252,
+        "expected_snort": "drop"
+      },
+      "records": [
+        {
+          "timestamp": "2026-08-14T09:36:20Z",
+          "event_type": "intrusion",
+          "device_uuid": "sim-node-a3t9",
+          "first_packet_time": "2026-08-14T09:36:11Z",
+          "connection_instance_id": 271,
+          "connection_counter": 44510,
+          "sid": 8046252,
+          "inline_result": "Would Drop"
+        }
+      ],
+      "context": {
+        "schema_version": "1",
+        "snapshots": [
+          {
+            "id": "p318",
+            "device_uuid": "sim-node-a3t9",
+            "sid": 8046252,
+            "revision": "a4V.6j8",
+            "captured_at": "2026-08-14T08:43:00Z",
+            "valid_from": "2026-08-14T08:40:00Z",
+            "valid_until": "2026-08-14T09:18:00Z",
+            "inspection_mode": "detection",
+            "rule_action": "drop",
+            "source_label": "Synthetic policy export batch F"
+          }
+        ],
+        "histories": [
+          {
+            "id": "d337",
+            "device_uuid": "sim-node-a3t9",
+            "entries": [
+              {
+                "effective_from": "2026-08-14T08:40:00Z",
+                "revision": "a4V.6j8"
+              },
+              {
+                "effective_from": "2026-08-14T09:18:00Z",
+                "revision": "h2C.8w6"
+              }
+            ],
+            "source_label": "Synthetic deployment export batch G"
+          }
+        ],
+        "unavailable_ids": []
+      }
+    },
+    {
+      "id": "nv-orbit-95",
+      "release": "7.7",
+      "expectation": {
+        "id": "nv-orbit-95",
+        "device_uuid": "sim-node-c7h1",
+        "sid": 9251376,
+        "expected_snort": "block"
+      },
+      "records": [
+        {
+          "timestamp": "2026-08-14T10:47:03Z",
+          "event_type": "intrusion",
+          "device_uuid": "sim-node-c7h1",
+          "first_packet_time": "2026-08-14T10:46:56Z",
+          "connection_instance_id": 406,
+          "connection_counter": 72111,
+          "sid": 9251376,
+          "inline_result": "Would Block"
+        }
+      ],
+      "context": {
+        "schema_version": "1",
+        "snapshots": [
+          {
+            "id": "p426",
+            "device_uuid": "sim-node-c7h1",
+            "sid": 9251376,
+            "revision": "w6M.3p9",
+            "captured_at": "2026-08-14T10:06:00Z",
+            "valid_from": "2026-08-14T10:00:00Z",
+            "valid_until": null,
+            "inspection_mode": "prevention",
+            "rule_action": "block",
+            "source_label": "Synthetic policy export batch H"
+          }
+        ],
+        "histories": [
+          {
+            "id": "d449",
+            "device_uuid": "sim-node-c7h1",
+            "entries": [
+              {
+                "effective_from": "2026-08-14T09:12:00Z",
+                "revision": "c1D.7z4"
+              },
+              {
+                "effective_from": "2026-08-14T10:00:00Z",
+                "revision": "w6M.3p9"
+              }
+            ],
+            "source_label": "Synthetic deployment export batch I"
+          }
+        ],
+        "unavailable_ids": []
+      }
+    }
+  ]
+}

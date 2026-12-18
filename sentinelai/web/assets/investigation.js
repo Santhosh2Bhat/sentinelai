@@ -77,6 +77,7 @@ function validateResult(result) {
     requireText(step.name, 128);
     if (!["ok", "failed"].includes(step.status) || !number(step.elapsed_ms)) throw new Error("Invalid step timing");
     if (step.usage != null && (!object(step.usage) || !number(step.usage.input_tokens) || !number(step.usage.output_tokens))) throw new Error("Invalid step usage");
+    if (step.proposed_read_count !== undefined && (step.name !== "model_call" || step.status !== "ok" || !Number.isInteger(step.proposed_read_count) || step.proposed_read_count < 2 || step.proposed_read_count > 4)) throw new Error("Invalid proposed-read count");
   }
   if (!object(result.usage)) throw new Error("Missing usage");
   for (const key of ["model_calls", "calls_with_usage", "input_tokens", "output_tokens"]) {
@@ -285,6 +286,7 @@ function renderObservation(stage, result, container) {
   container.append(citationButtons(observation.refs, result));
   if (stage.step) container.append(node("p", "outcome-reason", `Recorded tool duration: ${duration(stage.step.elapsed_ms)}.`));
   if (stage.modelStep) container.append(node("p", "small-copy", `Preceding model request: ${duration(stage.modelStep.elapsed_ms)}. ${stage.modelStep.usage ? `${stage.modelStep.usage.input_tokens} input / ${stage.modelStep.usage.output_tokens} output tokens recorded.` : "Provider token usage unknown for this request."}`));
+  if (stage.modelStep?.proposed_read_count) container.append(node("p", "small-copy", `The model proposed ${stage.modelStep.proposed_read_count} reads. The executor validated the batch and selected its first read. Other proposed reads were not executed; the next decision uses the returned evidence.`));
 }
 
 function renderTimeline() {
@@ -354,7 +356,7 @@ function renderMetrics(scenario) {
   }
   byId("usage-note").textContent = replayState.bundle.recording_kind === "scripted" ? "Scripted recording. Any token figures are fixture values, not provider measurements; missing provider usage remains unknown." : `Provider usage reported for ${usage.calls_with_usage} of ${usage.model_calls} model requests. ${known ? "Token counts are recorded provider measurements." : "Missing usage is unknown, not zero. A + marks the reported portion only."} Durations are recorded wall-clock measurements; no price estimate is inferred.`;
   const steps = byId("execution-steps");
-  steps.replaceChildren(dataTable(["Recorded step", "Status", "Duration", "Input / output tokens"], result.steps.map(step => [humanize(step.name), humanize(step.status), duration(step.elapsed_ms), step.usage ? `${step.usage.input_tokens} / ${step.usage.output_tokens}` : step.name === "model_call" ? "Unknown" : "—"])));
+  steps.replaceChildren(dataTable(["Recorded step", "Status", "Duration", "Input / output tokens", "Read batch proposed"], result.steps.map(step => [humanize(step.name), humanize(step.status), duration(step.elapsed_ms), step.usage ? `${step.usage.input_tokens} / ${step.usage.output_tokens}` : step.name === "model_call" ? "Unknown" : "—", step.proposed_read_count ?? "—"])));
   const comparison = byId("strategy-comparison");
   comparison.replaceChildren();
   comparison.hidden = !scenario.fixed;
