@@ -2,6 +2,8 @@
 
 SentinelAI checks Cisco Secure Firewall Threat Defense (FTD) events against expected behavior. It verifies one intrusion or a saved checklist and reports the Snort 3 result, the matching connection action, and the evidence behind each verdict.
 
+[Public synthetic demo](https://santhosh2bhat.github.io/sentinelai/) · [Source repository](https://github.com/Santhosh2Bhat/sentinelai) · [Verified container and CI run](https://github.com/Santhosh2Bhat/sentinelai/actions/runs/50237472264)
+
 ## Run Phase 1 locally
 
 Use Python 3.11 or later. The rules checks and evaluator run locally with the bundled synthetic examples.
