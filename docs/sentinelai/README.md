@@ -57,35 +57,35 @@ python3 -m sentinelai checklist --checklist examples/policy-checklist.json \
 
 ### 1. Load and validate the run
 
-`main()` handles the command-line arguments. The `checklist` branch creates a `RunWindow`, loads both files, and passes them to `run_checklist()`. `RunWindow` requires timezone-aware timestamps with the start earlier than the end. [CLI entry point](../../sentinelai/__main__.py#L128) · [Run window model](../../sentinelai/checklist.py#L51)
+`main()` handles the command-line arguments. The `checklist` branch creates a `RunWindow`, loads both files, and passes them to `run_checklist()`. `RunWindow` requires timezone-aware timestamps with the start earlier than the end. [CLI entry point](../../sentinelai/__main__.py#L138) · [Run window model](../../sentinelai/checklist.py#L58)
 
-`load_checklist()` validates the versioned JSON into `Checklist` and `ChecklistCase` models. Cases must have unique IDs and unique device/SID pairs. `ChecklistCase` uses the same `validate_expected_results()` function as the single-event policy check. It requires at least one concrete expected outcome, such as `block` or `allowed`. [Checklist loader](../../sentinelai/checklist.py#L86) · [Expectation validation](../../sentinelai/policy.py#L33)
+`load_checklist()` validates the versioned JSON into `Checklist` and `ChecklistCase` models. Cases must have unique IDs and unique device/SID pairs. `ChecklistCase` uses the same `validate_expected_results()` function as the single-event policy check. It requires at least one concrete expected outcome, such as `block` or `allowed`. [Checklist loader](../../sentinelai/checklist.py#L118) · [Expectation validation](../../sentinelai/policy.py#L33)
 
 ### 2. Convert export rows into evidence
 
-For the export, the call sequence is `load_log()` → `parse_log()` → `decode_records()` → `validate_records()`. The parser enforces the byte limit, recognizes a JSON object, array, or JSON Lines, and preserves the source position. Pydantic turns each row into an `FtdEvent`. The `Evidence` object wraps that event with its ID and source location. Branch A's two rows become `Evidence` objects with `r001, line 1` and `r002, line 2`. [Parser](../../sentinelai/records.py#L130) · [Evidence assignment](../../sentinelai/records.py#L115)
+For the export, the call sequence is `load_log()` → `parse_log()` → `decode_records()` → `validate_records()`. The parser enforces the byte limit, recognizes a JSON object, array, or JSON Lines, and preserves the source position. Pydantic turns each row into an `FtdEvent`. The `Evidence` object wraps that event with its ID and source location. Branch A's two rows become `Evidence` objects with `r001, line 1` and `r002, line 2`. [Parser](../../sentinelai/records.py#L131) · [Evidence assignment](../../sentinelai/records.py#L116)
 
 ### 3. Select an intrusion for each checklist case
 
-`run_checklist()` builds `intrusion_ids`, a dictionary keyed by `(device_uuid.casefold(), sid)`. It adds intrusion records whose timestamps satisfy `window.start <= event.timestamp < window.end`. The Branch A lookup produces `candidates = ["r001"]`. A case with no candidates is `INCONCLUSIVE` with reason `no_intrusion`. With multiple candidates, the reason is `multiple_intrusions`, and the report cites the candidate records. [Checklist runner](../../sentinelai/checklist.py#L105)
+`run_checklist()` builds `intrusion_ids`, a dictionary keyed by `(device_uuid.casefold(), sid)`. It adds intrusion records whose timestamps satisfy `window.start <= event.timestamp < window.end`. The Branch A lookup produces `candidates = ["r001"]`. A case with no candidates is `INCONCLUSIVE` with reason `no_intrusion`. With multiple candidates, the reason is `multiple_intrusions`, and the report cites the candidate records. [Checklist runner](../../sentinelai/checklist.py#L123)
 
 All three examples use the same SID. The device disambiguates Branch A from the Detection pilot. Branch B has a different device UUID and yields an empty candidate list in this export.
 
 ### 4. Establish what the selected event and connection say
 
-`investigate()` takes the selected ID and the full export. For Snort, it normalizes the intrusion's `inline_result` and maps `Would block` to `SnortResult.WOULD_BLOCK`. For the connection, `connection_key()` builds an identity from device UUID, **first-packet time**, connection instance ID, and connection counter. Both Branch A rows share the first-packet time `10:01:00Z` even though their event timestamps differ. `related_evidence()` uses that key, counts duplicate records, and sorts the related events by time. [Investigation](../../sentinelai/triage.py#L173) · [Connection identity and matching](../../sentinelai/triage.py#L92)
+`investigate()` takes the selected ID and the full export. For Snort, it normalizes the intrusion's `inline_result` and maps `Would block` to `SnortResult.WOULD_BLOCK`. For the connection, `connection_key()` builds an identity from device UUID, **first-packet time**, connection instance ID, and connection counter. Both Branch A rows share the first-packet time `10:01:00Z` even though their event timestamps differ. `related_evidence()` uses that key, counts duplicate records, and sorts the related events by time. [Investigation](../../sentinelai/triage.py#L203) · [Connection identity and matching](../../sentinelai/triage.py#L110)
 
-`assess_connection()` reads the matched end records. It maps `Allow` on `r002` to `ConnectionResult.ALLOWED`. A start record supplies context, a missing end leaves the final action `UNKNOWN`, and conflicting allow and block end actions produce `NEEDS_REVIEW`. The lookup scans the supplied export, so a matching end event can occur after the intrusion selection window. The pilot demonstrates this with its end event at `10:05:03Z`. [Connection assessment](../../sentinelai/triage.py#L120) · [Pilot end record](../../examples/policy-run.jsonl#L4)
+`assess_connection()` reads the matched end records. It maps `Allow` on `r002` to `ConnectionResult.ALLOWED`. A start record supplies context, a missing end leaves the final action `UNKNOWN`, and conflicting allow and block end actions produce `NEEDS_REVIEW`. The lookup scans the supplied export, so a matching end event can occur after the intrusion selection window. The pilot demonstrates this with its end event at `10:05:03Z`. [Connection assessment](../../sentinelai/triage.py#L138) · [Pilot end record](../../examples/policy-run.jsonl#L4)
 
 ### 5. Calculate and print the verdict
 
 `check_policy()` compares expected and observed results for each requested field and returns a `PolicyCheck` with the comparisons and their evidence IDs. For Branch A, `block` versus `would_block` cites `r001`, and `blocked` versus `allowed` cites `r002`. Both are mismatches. Overall, any proven mismatch takes priority, then any inconclusive comparison, then pass. [Policy comparison](../../sentinelai/policy.py#L61)
 
-The runner creates a `CaseResult` with the source references and next check. It preserves checklist order and includes the run window, the input schema version, and a SHA-256 fingerprint of the validated checklist in the JSON report. The fingerprint identifies the checklist content used for the run. The CLI renders the report as text or JSON and returns exit code `1` for this sample because it contains a mismatch and an inconclusive case. [Report assembly](../../sentinelai/checklist.py#L129) · [Text output](../../sentinelai/__main__.py#L67)
+The runner creates a `CaseResult` with the source references and next check. It preserves checklist order and includes the run window, the input schema version, and a SHA-256 fingerprint of the validated checklist in the JSON report. The fingerprint identifies the checklist content used for the run. The CLI renders the report as text or JSON and returns exit code `1` for this sample because it contains a mismatch and an inconclusive case. [Report assembly](../../sentinelai/checklist.py#L153) · [Text output](../../sentinelai/__main__.py#L68)
 
 ### 6. Follow the API to the same code
 
-In `api.py`, `RunRequest` defines the checklist, run window, and export text. The route adapter checks the content type and enforces the body cap as chunks arrive. `verify_checklist()` encodes the export text as UTF-8, calls the same `parse_log()` function, and returns the result of `run_checklist()`. The request keeps the original export text so JSON Lines source positions survive. Branch A's `MISMATCH` is a finding in an HTTP `200` response because the run completed. [Request validation and size limit](../../sentinelai/api.py#L18) · [API handler](../../sentinelai/api.py#L86)
+In `api.py`, `RunRequest` defines the checklist, run window, and export text. The route adapter checks the content type and enforces the body cap as chunks arrive. `verify_checklist()` encodes the export text as UTF-8, calls the same `parse_log()` function, and returns the result of `run_checklist()`. The request keeps the original export text so JSON Lines source positions survive. Branch A's `MISMATCH` is a finding in an HTTP `200` response because the run completed. [Request validation and size limit](../../sentinelai/api.py#L102) · [API handler](../../sentinelai/api.py#L216)
 
 ### Step through Branch A in the debugger
 
@@ -94,11 +94,11 @@ python3 -m pdb -m sentinelai checklist --checklist examples/policy-checklist.jso
   --file examples/policy-run.jsonl --start 2026-12-03T10:00:00Z --end 2026-12-03T10:05:00Z
 ```
 
-Set one breakpoint before `investigate()` and one after `check_policy()`. At the first, inspect the selected record. At the second, inspect the findings and verdict.
+In `run_checklist()`, break on `report = investigate(...)` and then on `evidence_ids = [report.intrusion.id]`, the first statement after `check_policy()`. Inspect the candidate at the first breakpoint and the findings and verdict at the second.
 
 ```text
-(Pdb) b sentinelai/checklist.py:129
-(Pdb) b sentinelai/checklist.py:132
+(Pdb) b sentinelai/checklist.py:147
+(Pdb) b sentinelai/checklist.py:150
 (Pdb) c
 (Pdb) p candidates
 ['r001']
@@ -116,7 +116,7 @@ Set one breakpoint before `investigate()` and one after `check_policy()`. At the
 
 | What to verify | Test or evaluation |
 |---|---|
-| A packet drop and an allowed connection can both satisfy a check. | [`test_policy.py`](../../tests/test_policy.py#L18) |
+| A packet drop and an allowed connection can both satisfy a check. | [`test_policy.py`](../../tests/test_policy.py#L19) |
 | Old records and wrong devices cannot satisfy the selector. An end event after the run window can still supply connection evidence. | [`test_checklist.py`](../../tests/test_checklist.py#L60) |
 | The same inputs produce the same full JSON from the CLI and the API. | [`test_api.py`](../../tests/test_api.py#L40) |
 | Baseline findings and evidence IDs match a separate answer key for 16 synthetic cases. | [Evaluator](../../sentinelai/cases.py#L47) · [Answer key](../../sentinelai/fixtures/answers.json) |
